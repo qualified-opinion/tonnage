@@ -54,6 +54,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.janreins.tonnage.data.model.Workout
 import com.janreins.tonnage.data.settings.SettingsStore
 import com.janreins.tonnage.data.settings.ThemeMode
+import com.janreins.tonnage.domain.BackupReminder
 import com.janreins.tonnage.domain.Format
 import com.janreins.tonnage.ui.data.DataViewModel
 import com.janreins.tonnage.ui.data.ImportScreen
@@ -346,6 +347,17 @@ private fun TonnageApp() {
                         val exerciseNames by historyViewModel.exerciseNames.collectAsStateWithLifecycle()
                         val autoFolder by dataViewModel.autoBackupFolder.collectAsStateWithLifecycle()
                         val autoError by dataViewModel.autoBackupError.collectAsStateWithLifecycle()
+                        val lastBackupAt by settings.lastBackupAt.collectAsStateWithLifecycle()
+                        val snoozedAt by settings.backupReminderSnoozedAt.collectAsStateWithLifecycle()
+                        val remindBackup = remember(workouts, autoFolder, lastBackupAt, snoozedAt) {
+                            BackupReminder.isDue(
+                                autoBackupOn = autoFolder != null,
+                                lastWorkoutAt = workouts?.mapNotNull { it.endedAt }?.maxOrNull(),
+                                lastBackupAt = lastBackupAt,
+                                snoozedAt = snoozedAt,
+                                now = System.currentTimeMillis(),
+                            )
+                        }
                         HistoryScreen(
                             workouts,
                             records,
@@ -357,6 +369,8 @@ private fun TonnageApp() {
                                 tab = MainTab.MORE
                             },
                             exerciseNames = exerciseNames,
+                            remindBackup = remindBackup,
+                            onSnoozeBackup = { settings.snoozeBackupReminder(System.currentTimeMillis()) },
                         )
                     }
                     MainTab.EXERCISES -> ExercisesScreen(
@@ -380,12 +394,14 @@ private fun TonnageApp() {
                         val autoFolder by dataViewModel.autoBackupFolder.collectAsStateWithLifecycle()
                         val autoFolderName by dataViewModel.autoBackupFolderName.collectAsStateWithLifecycle()
                         val autoError by dataViewModel.autoBackupError.collectAsStateWithLifecycle()
+                        val restoreCopyAt by dataViewModel.restoreCopyAt.collectAsStateWithLifecycle()
                         SettingsScreen(
                             defaultRestSeconds = restSeconds,
                             onDefaultRestChange = settings::setDefaultRestSeconds,
                             themeMode = themeMode,
                             onThemeModeChange = settings::setThemeMode,
                             lastBackupAt = lastBackupAt,
+                            restoreCopyAt = restoreCopyAt,
                             backupState = backupState,
                             onOpenBodyWeight = { showBodyWeight = true },
                             autoBackup = AutoBackupInfo(on = autoFolder != null, folderName = autoFolderName, error = autoError),
@@ -398,6 +414,7 @@ private fun TonnageApp() {
                                 onExportCsv = dataViewModel::exportCsv,
                                 onChooseAutoBackup = dataViewModel::chooseAutoBackupFolder,
                                 onTurnOffAutoBackup = dataViewModel::turnOffAutoBackup,
+                                onUndoRestore = dataViewModel::openRestoreCopy,
                             ),
                             modifier = modifier,
                         )

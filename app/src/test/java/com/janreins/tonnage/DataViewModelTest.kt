@@ -197,6 +197,65 @@ class DataViewModelTest {
         assertTrue("Restore failed: ${model.backupState.value}", model.backupState.value is BackupState.Restored)
     }
 
+    private fun backupWith(vararg routines: String) = BackupJson.write(
+        BackupContents(
+            1L, 90, emptyList(), emptyList(),
+            routines.mapIndexed { i, name -> RoutineContents(Routine(id = i + 1L, name = name, position = i), emptyList()) },
+            emptyList(), bodyWeights = emptyList(),
+        ),
+    )
+
+    private fun routineNames() = runBlocking { AppDatabase.getInstance(application).importDao().allRoutines().map { it.name } }
+
+    @Test
+    fun undoingARestorePutsBackWhatWasThereAndCanBeUndoneItself() {
+        val settings = SettingsStore.get(application)
+        restoreText(backupWith())
+        assertFalse("Nothing was there to keep", (model.backupState.value as BackupState.Restored).keptCopy)
+        restoreText(backupWith("Mine", "Also mine"))
+        assertFalse("An empty app needs no copy", (model.backupState.value as BackupState.Restored).keptCopy)
+        settings.setThemeMode(ThemeMode.DARK)
+
+        restoreText(backupWith("From the file"))
+        assertTrue((model.backupState.value as BackupState.Restored).keptCopy)
+        assertTrue(model.restoreCopyAt.value != null)
+        assertEquals(listOf("From the file"), routineNames())
+        settings.setThemeMode(ThemeMode.LIGHT)
+
+        undoRestore()
+        assertEquals(listOf("Mine", "Also mine"), routineNames())
+        assertEquals(ThemeMode.DARK, settings.themeMode.value)
+
+        undoRestore()
+        assertEquals(listOf("From the file"), routineNames())
+        assertEquals(ThemeMode.LIGHT, settings.themeMode.value)
+    }
+
+    private fun undoRestore() {
+        model.openRestoreCopy()
+        awaitCondition { model.backupState.value is BackupState.ConfirmRestore }
+        assertTrue((model.backupState.value as BackupState.ConfirmRestore).undo)
+        model.confirmRestore()
+        awaitCondition { model.backupState.value is BackupState.Restored || model.backupState.value is BackupState.Failed }
+        assertTrue("Undo failed: ${model.backupState.value}", model.backupState.value is BackupState.Restored)
+    }
+
+    @Test
+    fun aRestoreThatCannotKeepACopyChangesNothing() {
+        restoreText(backupWith("Mine"))
+        store.clear()
+        model = DataViewModel(application, encodeBackup = { throw IOException("disk full") })
+        store.put("data", model)
+        val uri = Uri.parse("content://test/other-backup")
+        shadowOf(application.contentResolver).registerInputStream(uri, ByteArrayInputStream(backupWith("From the file").toByteArray()))
+        model.openBackup(uri)
+        awaitCondition { model.backupState.value is BackupState.ConfirmRestore }
+        model.confirmRestore()
+        awaitCondition { model.backupState.value is BackupState.Failed }
+        assertTrue((model.backupState.value as BackupState.Failed).message.contains("nothing was changed"))
+        assertEquals(listOf("Mine"), routineNames())
+    }
+
     @Test fun backupRoundTripRestoresThemeAndZoneOnAPhoneWithoutASavedZone() {
         val settings = SettingsStore.get(application)
         settings.setThemeMode(ThemeMode.DARK)

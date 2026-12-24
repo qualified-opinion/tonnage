@@ -18,7 +18,7 @@ app/src/main/java/com/janreins/tonnage/
   data/local/               AppDatabase (version + migrations), DAOs, ExerciseSeed, Converters
   data/repository/          Workout, Routine, Exercise and Import repositories
   data/hevy/                HevyCsv (parser), ExerciseMatcher, HevyAliases, BoundedRead
-  data/backup/              BackupJson (file format) and BackupRepository (export/restore)
+  data/backup/              BackupJson (file format) and BackupRepository (export/restore), RestoreCopy (undo a restore)
   data/settings/            SettingsStore (SharedPreferences: rest time, theme, Hevy zone, last backup time)
   domain/                   pure logic: WorkoutStats (records), Progress, Milestones, Format
   timer/                    RestTimer (countdown state) and WorkoutSession
@@ -53,7 +53,7 @@ Not stored on purpose: personal records, milestones and progress stats. They are
 3. Never use `fallbackToDestructiveMigration`. It would wipe the owner's history.
 4. Commit the new schema JSON from `app/schemas`. CI's "Check Room schemas are committed" step fails when the build writes a schema that isn't in git, and prints the file to commit (it is also in the run's `room-schemas` artifact).
 
-**Backups** (`data/backup`) are JSON with `format` and `schemaVersion`. Bump `BackupJson.SCHEMA_VERSION` for any change an older app could not read, and keep the reader able to read every older version. Version 2 added `bodyWeights`; a version 1 file restores without touching body weights. Restore checks everything first, then replaces data in one transaction, and refuses while a workout is in progress.
+**Backups** (`data/backup`) are JSON with `format` and `schemaVersion`. Bump `BackupJson.SCHEMA_VERSION` for any change an older app could not read, and keep the reader able to read every older version. Version 2 added `bodyWeights`; a version 1 file restores without touching body weights. Restore checks everything first, keeps a copy of what's there (`RestoreCopy`, in the app's own storage), then replaces data in one transaction, and refuses while a workout is in progress.
 
 ## Build, test and release
 

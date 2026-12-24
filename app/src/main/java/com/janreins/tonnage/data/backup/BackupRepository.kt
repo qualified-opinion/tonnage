@@ -62,9 +62,10 @@ class BackupRepository(
     /**
      * Replaces workouts, routines, custom exercises, remembered Hevy matches and (from a
      * version 2 file) body weights with the backup's, in one transaction: if anything fails,
-     * nothing changes.
+     * nothing changes. [beforeReplace] runs once the backup has passed every check and before
+     * anything is deleted; if it fails, the restore does too.
      */
-    suspend fun restore(contents: BackupContents) = db.withTransaction {
+    suspend fun restore(contents: BackupContents, beforeReplace: suspend () -> Unit = {}) = db.withTransaction {
         if (db.workoutDao().getActive() != null) throw WorkoutInProgressException()
         // Routines and custom exercises keep their ids on restore (workouts and sets are
         // renumbered), so a repeated or clashing id would fail halfway on a database constraint.
@@ -90,6 +91,7 @@ class BackupRepository(
             throw BackupFormatException(BackupJson.DUPLICATE_BODY_WEIGHT)
         }
 
+        beforeReplace()
         dao.deleteAllWorkouts()
         dao.deleteAllRoutines()
         dao.deleteAllMappings()
