@@ -504,4 +504,40 @@ class WorkoutRepositoryTest {
         assertTrue(block.isEntered(sets[2]) && block.isEntered(sets[4]))
     }
 
+    @Test
+    fun movingAWorkoutKeepsItsLengthAndSetTimesInStep() = runTest {
+        val start = now
+        val id = workouts.startEmpty()
+        workouts.addExercises(id, listOf("bench"), restSeconds = 90)
+        val set = active().blocks.single().sets.single()
+        workouts.setReps(set.id, 5)
+        now = start + 600_000
+        workouts.setCompleted(set.id, true)
+        now = start + 3_600_000
+        workouts.finish(id)
+        now = start + 7_200_000
+        workouts.addSet(set.workoutExerciseId, completed = true)
+
+        val moved = start - 86_400_000L
+        workouts.setStart(id, moved)
+
+        val workout = db.workoutDao().getWorkout(id)!!
+        assertEquals(moved to moved + 3_600_000, workout.startedAt to workout.endedAt)
+        // The set added while editing wasn't ticked during the workout, so its time stays.
+        assertEquals(listOf(moved + 600_000, start + 7_200_000), db.workoutDao().getSets(set.workoutExerciseId).map { it.completedAt })
+    }
+
+    @Test
+    fun changingTheLengthKeepsTheStartAndLeavesTheWorkoutInProgressAlone() = runTest {
+        val past = workouts.logPast()
+        assertEquals(now - 3_600_000, db.workoutDao().getWorkout(past)!!.startedAt)
+        workouts.setLength(past, 1_800_000)
+        assertEquals(now - 1_800_000, db.workoutDao().getWorkout(past)!!.endedAt)
+        assertEquals(now - 3_600_000, db.workoutDao().getWorkout(past)!!.startedAt)
+
+        val running = workouts.startEmpty()
+        workouts.setLength(running, 1_800_000)
+        workouts.setStart(running, now - 5)
+        assertEquals(now to null, db.workoutDao().getWorkout(running)!!.let { it.startedAt to it.endedAt })
+    }
 }
