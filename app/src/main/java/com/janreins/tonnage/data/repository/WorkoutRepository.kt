@@ -218,7 +218,8 @@ class WorkoutRepository(
         val set = workoutDao.getSet(setId) ?: return@write false
         if (!SetInput.isFilled(set, trackingType)) {
             if (previous == null || !SetInput.isFilled(previous, trackingType)) return@write false
-            workoutDao.updateValues(setId, previous.weightKg, previous.reps, previous.distanceKm, previous.durationSec)
+            // Added weight typed on a bodyweight set stays; its reps are what was missing.
+            workoutDao.updateValues(setId, set.weightKg ?: previous.weightKg, previous.reps, previous.distanceKm, previous.durationSec)
         } else if (trackingType == TrackingType.WEIGHT_REPS && set.weightKg == null && previous?.weightKg != null) {
             workoutDao.updateValues(setId, previous.weightKg, set.reps, set.distanceKm, set.durationSec)
         }

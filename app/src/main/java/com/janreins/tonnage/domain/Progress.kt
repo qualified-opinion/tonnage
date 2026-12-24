@@ -17,13 +17,14 @@ enum class ProgressMetric(val label: String) {
     VOLUME("Volume"),
     MOST_REPS("Most reps"),
     TOTAL_REPS("Total reps"),
+    ADDED_WEIGHT("Added weight"),
     LONGEST("Longest"),
     DISTANCE("Distance"),
     TOTAL_TIME("Time"),
     ;
 
     fun format(value: Double): String = when (this) {
-        ONE_REP_MAX, HEAVIEST -> "${Format.number(Math.round(value * 10) / 10.0)} kg"
+        ONE_REP_MAX, HEAVIEST, ADDED_WEIGHT -> "${Format.number(Math.round(value * 10) / 10.0)} kg"
         VOLUME -> Format.volume(value)
         MOST_REPS, TOTAL_REPS -> "${value.toInt()} reps"
         LONGEST, TOTAL_TIME -> Format.duration(value.toLong() * 1000)
@@ -34,7 +35,7 @@ enum class ProgressMetric(val label: String) {
         /** The metrics charted for each way of logging, the headline one first. */
         fun forType(type: TrackingType): List<ProgressMetric> = when (type) {
             TrackingType.WEIGHT_REPS -> listOf(ONE_REP_MAX, HEAVIEST, VOLUME)
-            TrackingType.BODYWEIGHT_REPS -> listOf(MOST_REPS, TOTAL_REPS)
+            TrackingType.BODYWEIGHT_REPS -> listOf(MOST_REPS, TOTAL_REPS, ADDED_WEIGHT)
             TrackingType.DURATION -> listOf(LONGEST, TOTAL_TIME)
             TrackingType.DISTANCE_DURATION -> listOf(DISTANCE, TOTAL_TIME)
         }
@@ -90,7 +91,7 @@ object Progress {
 
     private fun value(metric: ProgressMetric, sets: List<ProgressSet>): Double = when (metric) {
         ProgressMetric.ONE_REP_MAX -> sets.maxOf { WorkoutStats.estimatedOneRepMax(it.weightKg ?: 0.0, it.reps ?: 0) }
-        ProgressMetric.HEAVIEST -> sets.filter { (it.reps ?: 0) > 0 }.maxOfOrNull { it.weightKg ?: 0.0 } ?: 0.0
+        ProgressMetric.HEAVIEST, ProgressMetric.ADDED_WEIGHT -> sets.filter { (it.reps ?: 0) > 0 }.maxOfOrNull { it.weightKg ?: 0.0 } ?: 0.0
         ProgressMetric.VOLUME -> sets.sumOf { (it.weightKg ?: 0.0) * (it.reps ?: 0) }
         ProgressMetric.MOST_REPS -> sets.maxOf { it.reps ?: 0 }.toDouble()
         ProgressMetric.TOTAL_REPS -> sets.sumOf { it.reps ?: 0 }.toDouble()
@@ -103,13 +104,17 @@ object Progress {
 
     private fun describe(set: ProgressSet, type: TrackingType): String = when (type) {
         TrackingType.WEIGHT_REPS -> "${Format.number(set.weightKg ?: 0.0)} kg × ${set.reps ?: 0}"
-        TrackingType.BODYWEIGHT_REPS -> "${set.reps ?: 0} reps"
+        TrackingType.BODYWEIGHT_REPS -> Format.bodyweight(set.weightKg, set.reps ?: 0)
         TrackingType.DURATION -> Format.duration((set.durationSec ?: 0) * 1000L)
         TrackingType.DISTANCE_DURATION -> listOfNotNull(
             set.distanceKm?.let { "${Format.number(it)} km" },
             set.durationSec?.let { Format.duration(it * 1000L) },
         ).joinToString(" in ")
     }
+
+    /** By the headline number; the same reps with more added weight is the better bodyweight set. */
+    private fun bestFirst(headline: ProgressMetric, type: TrackingType): Comparator<ProgressSet> =
+        compareBy<ProgressSet>({ setValue(headline, it) }, { if (type == TrackingType.BODYWEIGHT_REPS) it.weightKg ?: 0.0 else 0.0 })
 
     /** Every workout that has [exerciseId], oldest first, skipping ones with nothing to plot. */
     fun sessions(sets: List<ProgressSet>, exerciseId: String): List<ExerciseSession> {
@@ -125,7 +130,7 @@ object Progress {
                     startedAt = workoutSets.first().startedAt,
                     sets = workoutSets.size,
                     values = metrics.associateWith { value(it, workoutSets) },
-                    bestSet = describe(workoutSets.maxBy { setValue(headline, it) }, type),
+                    bestSet = describe(workoutSets.maxWith(bestFirst(headline, type)), type),
                 )
             }
             .filter { session -> session.values.values.any { it > 0.0 } }
@@ -152,6 +157,25 @@ object Progress {
         }
         return if (lastBest < 0) 0 else sessions.lastIndex - lastBest
     }
+
+    /**
+     * As above for the way an exercise is logged: by its headline number, and for bodyweight ones
+     * also by added weight, since adding kilos at fewer reps is getting better too.
+     */
+    fun sessionsSinceBest(sessions: List<ExerciseSession>, type: TrackingType): Int {
+        val sinceHeadline = sessionsSinceBest(sessions, ProgressMetric.forType(type).first())
+        return if (type == TrackingType.BODYWEIGHT_REPS) {
+            minOf(sinceHeadline, sessionsSinceBest(sessions, ProgressMetric.ADDED_WEIGHT))
+        } else {
+            sinceHeadline
+        }
+    }
+
+    /** What an exercise's chart offers: added weight only once some was logged. */
+    fun chartMetrics(sessions: List<ExerciseSession>, type: TrackingType): List<ProgressMetric> =
+        ProgressMetric.forType(type).filter { metric ->
+            metric != ProgressMetric.ADDED_WEIGHT || sessions.any { (it.values[metric] ?: 0.0) > 0.0 }
+        }
 
     /** Exercises done in finished workouts, most recently done first. */
     fun exercises(sets: List<ProgressSet>): List<ExerciseProgress> =

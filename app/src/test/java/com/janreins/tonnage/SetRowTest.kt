@@ -17,6 +17,7 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -140,6 +141,18 @@ class SetRowTest {
         compose.onNodeWithContentDescription("Set 1 distance, km").assertExists().assertHeightIsAtLeast(48.dp)
         compose.onNodeWithContentDescription("Set 1 time").assertExists().assertHeightIsAtLeast(48.dp)
         compose.onNodeWithContentDescription("Set 1 done").assertDoesNotExist()
+    }
+
+    @Test fun bodyweightSetsOfferAddedWeightAndLeaveItBlankWhenThereIsNone() {
+        val sets = listOf(null, 0.0, 12.5).mapIndexed { i, kg -> WorkoutSet(id = i + 1L, workoutExerciseId = 1, position = i, weightKg = kg, reps = 8) }
+        showSets(sets, type = TrackingType.BODYWEIGHT_REPS, previous = sets)
+        compose.onNodeWithText("+KG").assertExists()
+        listOf("", "", "12.5").forEachIndexed { i, shown ->
+            compose.onNodeWithContentDescription("Set ${i + 1} added weight, kg").assertWidthIsAtLeast(48.dp)
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString(shown)))
+        }
+        compose.onAllNodes(hasText("8 reps")).assertCountEquals(2)
+        compose.onNodeWithText("+12.5kg × 8").assertExists()
     }
 
     @Test fun warmupsKeepAnUnambiguousRowNumberAlongsideTheirType() {
