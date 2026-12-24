@@ -34,7 +34,9 @@ fun BodyWeightCard(entries: List<BodyWeight>, today: LocalDate, modifier: Modifi
     var rangeName by rememberSaveable { mutableStateOf(WeightRange.MONTHS_3.name) }
     val range = WeightRange.valueOf(rangeName)
     val trend = BodyWeights.trend(entries, range, today)
-    var selected by rememberSaveable(trend?.shown?.size, rangeName) { mutableStateOf(trend?.shown?.lastIndex ?: 0) }
+    // Null until a point is tapped, so a weight logged while this card is away shows as the latest.
+    var tapped by rememberSaveable(trend?.shown?.size, rangeName) { mutableStateOf<Int?>(null) }
+    val selected = tapped?.takeIf { it <= (trend?.shown?.lastIndex ?: 0) } ?: trend?.shown?.lastIndex ?: 0
     Card(modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Body weight", style = MaterialTheme.typography.titleMedium)
@@ -57,7 +59,7 @@ fun BodyWeightCard(entries: List<BodyWeight>, today: LocalDate, modifier: Modifi
                 LineChart(
                     points = trend.shown.map { ChartPoint(it.date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(), it.weightKg) },
                     selected = selected,
-                    onSelect = { selected = it },
+                    onSelect = { tapped = it },
                     formatValue = BodyWeights::kg,
                     description = "Body weight over ${trend.shown.size} entries, from " +
                         "${BodyWeights.kg(trend.shown.first().weightKg)} to ${BodyWeights.kg(trend.latest.weightKg)}",

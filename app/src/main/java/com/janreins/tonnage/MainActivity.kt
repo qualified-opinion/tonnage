@@ -40,7 +40,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLocale
@@ -82,6 +84,11 @@ import java.util.Date
 
 private enum class PickerTarget { WORKOUT, ROUTINE, EDITED_WORKOUT, IMPORT_MATCH }
 
+// Names the screens that keep their place in TonnageApp; the tabs use their MainTab name.
+private const val ROUTINE_EDITOR = "routine-editor"
+private const val HEVY_IMPORT = "hevy-import"
+private const val PAST_WORKOUT = "past-workout"
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -120,6 +127,8 @@ private fun TonnageApp() {
     var pickerTarget by rememberSaveable { mutableStateOf<PickerTarget?>(null) }
     var pickerSelection by rememberSaveable { mutableStateOf(listOf<String>()) }
     var showAddExercise by remember { mutableStateOf(false) }
+    // Where each screen was scrolled to and what was open on it, kept while another screen covers it.
+    val places = rememberSaveableStateHolder()
 
     val exercisesViewModel: ExercisesViewModel = viewModel()
     val workoutViewModel: WorkoutViewModel = viewModel()
@@ -160,6 +169,16 @@ private fun TonnageApp() {
     val importState by dataViewModel.importState.collectAsStateWithLifecycle()
     val backupState by dataViewModel.backupState.collectAsStateWithLifecycle()
     val library by dataViewModel.library.collectAsStateWithLifecycle()
+
+    // Closing one of these for good starts it at the top next time; only being covered keeps its place.
+    LaunchedEffect(routineEditor == null) { if (routineEditor == null) places.removeState(ROUTINE_EDITOR) }
+    LaunchedEffect(importState == null) { if (importState == null) places.removeState(HEVY_IMPORT) }
+    LaunchedEffect(openWorkoutId == null) { if (openWorkoutId == null) places.removeState(PAST_WORKOUT) }
+    // A workout just saved or imported should be in view, not wherever History was left.
+    val showNewestHistory = {
+        places.removeState(MainTab.HISTORY.name)
+        tab = MainTab.HISTORY
+    }
 
     val exerciseId = openExerciseId
     val target = pickerTarget
@@ -233,46 +252,53 @@ private fun TonnageApp() {
                 ),
             )
         }
-        editor != null -> RoutineEditorScreen(
-            editor = editor,
-            blocks = routineBlocks,
-            viewModel = routinesViewModel,
-            onAddExercise = { pickerTarget = PickerTarget.ROUTINE },
-            modifier = Modifier.fillMaxSize(),
-        )
-        importing != null -> ImportScreen(
-            state = importing,
-            library = library,
-            viewModel = dataViewModel,
-            onSearch = { hevyName ->
-                dataViewModel.pickFor(hevyName)
-                pickerTarget = PickerTarget.IMPORT_MATCH
-            },
-            onViewHistory = {
-                dataViewModel.closeImport()
-                tab = MainTab.HISTORY
-            },
-            modifier = Modifier.fillMaxSize(),
-        )
-        openWorkoutId != null -> {
-            val records by historyViewModel.records.collectAsStateWithLifecycle()
-            WorkoutDetailScreen(
-                workout = openWorkout?.takeIf { it.workout.id == openWorkoutId },
-                records = if (editingWorkout) emptyList() else openWorkoutId?.let { records[it] }.orEmpty(),
-                editing = editingWorkout,
-                viewModel = historyViewModel,
-                onAddExercise = { pickerTarget = PickerTarget.EDITED_WORKOUT },
-                onSaveAsRoutine = { routinesViewModel.newFromWorkout(it.workout.title, it.blocks) },
+        editor != null -> places.SaveableStateProvider(ROUTINE_EDITOR) {
+            RoutineEditorScreen(
+                editor = editor,
+                blocks = routineBlocks,
+                viewModel = routinesViewModel,
+                onAddExercise = { pickerTarget = PickerTarget.ROUTINE },
                 modifier = Modifier.fillMaxSize(),
             )
+        }
+        importing != null -> places.SaveableStateProvider(HEVY_IMPORT) {
+            ImportScreen(
+                state = importing,
+                library = library,
+                viewModel = dataViewModel,
+                onSearch = { hevyName ->
+                    dataViewModel.pickFor(hevyName)
+                    pickerTarget = PickerTarget.IMPORT_MATCH
+                },
+                onViewHistory = {
+                    dataViewModel.closeImport()
+                    showNewestHistory()
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        openWorkoutId != null -> {
+            val records by historyViewModel.records.collectAsStateWithLifecycle()
+            places.SaveableStateProvider(PAST_WORKOUT) {
+                WorkoutDetailScreen(
+                    workout = openWorkout?.takeIf { it.workout.id == openWorkoutId },
+                    records = if (editingWorkout) emptyList() else openWorkoutId?.let { records[it] }.orEmpty(),
+                    editing = editingWorkout,
+                    viewModel = historyViewModel,
+                    onAddExercise = { pickerTarget = PickerTarget.EDITED_WORKOUT },
+                    onSaveAsRoutine = { routinesViewModel.newFromWorkout(it.workout.title, it.blocks) },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
         else -> MainTabs(
             tab = tab,
             onTabChange = { tab = it },
             activeWorkout = activeWorkout?.workout?.takeIf { pendingResume == null },
             rest = rest,
-            content = { modifier ->
-                when (tab) {
+            places = places,
+            content = { shown, modifier ->
+                when (shown) {
                     MainTab.WORKOUT -> WorkoutTab(
                         active = activeWorkout,
                         previous = previous,
@@ -288,7 +314,7 @@ private fun TonnageApp() {
                         ),
                         viewModel = workoutViewModel,
                         onAddExercise = { pickerTarget = PickerTarget.WORKOUT },
-                        onSaved = { tab = MainTab.HISTORY },
+                        onSaved = showNewestHistory,
                         modifier = modifier,
                         onOpenExercise = { openExerciseId = it },
                     )
@@ -304,7 +330,10 @@ private fun TonnageApp() {
                             onOpen = { historyViewModel.open(it.id) },
                             modifier = modifier,
                             backupError = autoError.takeIf { autoFolder != null },
-                            onOpenSettings = { tab = MainTab.MORE },
+                            onOpenSettings = {
+                                places.removeState(MainTab.MORE.name)
+                                tab = MainTab.MORE
+                            },
                             exerciseNames = exerciseNames,
                         )
                     }
@@ -378,13 +407,15 @@ private fun TonnageApp() {
     }
 }
 
+/** The tab bar and the open tab. [places] keeps each tab's place while it isn't showing. */
 @Composable
-private fun MainTabs(
+internal fun MainTabs(
     tab: MainTab,
     onTabChange: (MainTab) -> Unit,
     activeWorkout: Workout?,
     rest: RestTimer.State?,
-    content: @Composable (Modifier) -> Unit,
+    places: SaveableStateHolder,
+    content: @Composable (tab: MainTab, modifier: Modifier) -> Unit,
 ) {
     Scaffold(
         bottomBar = {
@@ -414,7 +445,10 @@ private fun MainTabs(
         },
     ) { padding ->
         // Screens draw their own top bars, so only keep the space above the bottom bar.
-        content(Modifier.padding(bottom = padding.calculateBottomPadding()).fillMaxSize())
+        // The tab is handed to the content, so a tab's place is never saved with another tab's screen in it.
+        places.SaveableStateProvider(tab.name) {
+            content(tab, Modifier.padding(bottom = padding.calculateBottomPadding()).fillMaxSize())
+        }
     }
 }
 
