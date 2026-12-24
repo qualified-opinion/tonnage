@@ -137,6 +137,12 @@ class WorkoutRepository(
         workoutDao.updateTitle(workoutId, title.trim().ifEmpty { "Workout" })
     }
 
+    suspend fun setNotes(workoutId: Long, notes: String) = write { workoutDao.updateNotes(workoutId, notes.trim()) }
+
+    suspend fun setExerciseNotes(workoutExerciseId: Long, notes: String) = write {
+        workoutDao.updateExerciseNotes(workoutExerciseId, notes.trim())
+    }
+
     /**
      * Adds exercises at the end, each with one empty set. [completed] is for editing a finished
      * workout, where every set counts as done.

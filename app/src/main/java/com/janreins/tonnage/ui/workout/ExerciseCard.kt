@@ -6,6 +6,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.janreins.tonnage.data.model.ExerciseOptions
 import com.janreins.tonnage.ui.components.ExerciseThumbnail
+import com.janreins.tonnage.ui.components.NoteField
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
@@ -98,7 +99,8 @@ class SetActions(
 /**
  * One exercise with its sets. [previous] adds the "previous" column (what was done last time,
  * tap to copy) and, when last time allows, a progression hint (tap to fill [onUseHint]); the
- * routine editor leaves both out and hides the tick boxes with [showCheck].
+ * routine editor leaves both out and hides the tick boxes with [showCheck]. [onNotesChange] offers
+ * a note about the exercise in this workout, always in view once there is one.
  */
 @Composable
 fun ExerciseCard(
@@ -116,6 +118,7 @@ fun ExerciseCard(
     showCheck: Boolean = true,
     onOpenExercise: (() -> Unit)? = null,
     foldWhenDone: Boolean = false,
+    onNotesChange: ((String) -> Unit)? = null,
 ) {
     val fields = fieldsFor(block.trackingType)
     val labels = WorkoutStats.setLabels(block.sets)
@@ -129,6 +132,8 @@ fun ExerciseCard(
     val allDone = block.sets.isNotEmpty() && doneSets == block.sets.size
     // A finished exercise folds to one line in the workout being logged; tapping it opens it again.
     var unfolded by rememberSaveable(block.workoutExercise.id) { mutableStateOf(false) }
+    // Stays open while its text is cleared, so the field doesn't vanish mid-edit.
+    var noteOpen by rememberSaveable(block.workoutExercise.id) { mutableStateOf(block.workoutExercise.notes.isNotEmpty()) }
     val shape = RoundedCornerShape(16.dp)
     val cardModifier = modifier
         .fillMaxWidth()
@@ -188,6 +193,9 @@ fun ExerciseCard(
                     Icon(Icons.Filled.MoreVert, contentDescription = "Exercise options")
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    if (onNotesChange != null && !noteOpen) {
+                        DropdownMenuItem(text = { Text("Add note") }, onClick = { menu = false; noteOpen = true })
+                    }
                     onMoveUp?.let { move ->
                         DropdownMenuItem(text = { Text("Move up") }, onClick = { menu = false; move() })
                     }
@@ -208,6 +216,15 @@ fun ExerciseCard(
                     )
                 }
             }
+        }
+        if (onNotesChange != null && noteOpen) {
+            NoteField(
+                block.workoutExercise.id,
+                block.workoutExercise.notes,
+                "Note",
+                onNotesChange,
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+            )
         }
         if (hint != null) {
             Row(
@@ -336,6 +353,14 @@ private fun FoldedExercise(block: ExerciseBlock, onExpand: () -> Unit, modifier:
         Column(Modifier.weight(1f)) {
             Text(block.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (block.workoutExercise.notes.isNotBlank()) {
+                Text(
+                    block.workoutExercise.notes,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }

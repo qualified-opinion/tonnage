@@ -56,6 +56,12 @@ abstract class WorkoutDao {
     @Query("UPDATE workouts SET title = :title WHERE id = :id")
     abstract suspend fun updateTitle(id: Long, title: String)
 
+    @Query("UPDATE workouts SET notes = :notes WHERE id = :id")
+    abstract suspend fun updateNotes(id: Long, notes: String)
+
+    @Query("UPDATE workout_exercises SET notes = :notes WHERE id = :id")
+    abstract suspend fun updateExerciseNotes(id: Long, notes: String)
+
     @Query("UPDATE workouts SET endedAt = :endedAt WHERE id = :id")
     abstract suspend fun setEndedAt(id: Long, endedAt: Long)
 
