@@ -216,6 +216,7 @@ private fun EditContent(workout: ActiveWorkout, viewModel: HistoryViewModel, onA
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
+        item { WorkoutTimeRows(workout, onStart = viewModel::setStart, onLength = viewModel::setLength) }
         itemsIndexed(workout.blocks, key = { _, block -> block.workoutExercise.id }) { index, block ->
             ExerciseCard(
                 block = block,

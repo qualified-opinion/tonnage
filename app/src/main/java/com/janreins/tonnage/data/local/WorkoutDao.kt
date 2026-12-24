@@ -59,6 +59,35 @@ abstract class WorkoutDao {
     @Query("UPDATE workouts SET endedAt = :endedAt WHERE id = :id")
     abstract suspend fun setEndedAt(id: Long, endedAt: Long)
 
+    @Query("UPDATE workouts SET startedAt = :startedAt, endedAt = :endedAt WHERE id = :id")
+    abstract suspend fun updateTimes(id: Long, startedAt: Long, endedAt: Long)
+
+    @Query(
+        """
+        UPDATE workout_sets SET completedAt = completedAt + :byMs
+        WHERE completedAt BETWEEN :from AND :to
+          AND workoutExerciseId IN (SELECT id FROM workout_exercises WHERE workoutId = :workoutId)
+        """,
+    )
+    abstract suspend fun shiftCompletedAt(workoutId: Long, from: Long, to: Long, byMs: Long)
+
+    /** Moves a finished workout to another start; its length and the pace of its sets stay the same. */
+    @Transaction
+    open suspend fun moveFinishedWorkout(id: Long, startedAt: Long) {
+        val workout = getWorkout(id) ?: return
+        val endedAt = workout.endedAt ?: return
+        val byMs = startedAt - workout.startedAt
+        shiftCompletedAt(id, workout.startedAt, endedAt, byMs)
+        updateTimes(id, startedAt, endedAt + byMs)
+    }
+
+    /** Changes how long a finished workout took. */
+    @Transaction
+    open suspend fun setFinishedLength(id: Long, lengthMs: Long) {
+        val workout = getWorkout(id) ?: return
+        if (workout.endedAt != null) setEndedAt(id, workout.startedAt + lengthMs)
+    }
+
     @Query("DELETE FROM workouts WHERE id = :id")
     abstract suspend fun deleteWorkout(id: Long)
 

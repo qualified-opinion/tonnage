@@ -350,6 +350,7 @@ private fun TonnageApp() {
                             workouts,
                             records,
                             onOpen = { historyViewModel.open(it.id) },
+                            onLogPast = historyViewModel::logPast,
                             modifier = modifier,
                             backupError = autoError.takeIf { autoFolder != null },
                             onOpenSettings = {

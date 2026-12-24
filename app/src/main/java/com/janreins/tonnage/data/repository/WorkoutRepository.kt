@@ -16,6 +16,7 @@ import com.janreins.tonnage.domain.Progression
 import com.janreins.tonnage.domain.ProgressionHint
 import com.janreins.tonnage.domain.SetInput
 import com.janreins.tonnage.domain.WorkoutStats
+import com.janreins.tonnage.domain.WorkoutTimes
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -256,6 +257,18 @@ class WorkoutRepository(
     }
 
     suspend fun finish(workoutId: Long) = write { workoutDao.finishWorkout(workoutId, now()) }
+
+    /** An empty workout that's already finished, for one done without the phone; it ends now. */
+    suspend fun logPast(): Long = write {
+        val end = now()
+        workoutDao.insertWorkout(Workout(title = "Workout", startedAt = end - WorkoutTimes.DEFAULT_LENGTH_MS, endedAt = end))
+    }
+
+    /** Moves a finished workout to another start, keeping its length. */
+    suspend fun setStart(workoutId: Long, startedAt: Long) = write { workoutDao.moveFinishedWorkout(workoutId, startedAt) }
+
+    /** Changes how long a finished workout took, keeping its start. */
+    suspend fun setLength(workoutId: Long, lengthMs: Long) = write { workoutDao.setFinishedLength(workoutId, lengthMs) }
 
     /** Deletes a workout, active or finished, with everything in it. */
     suspend fun discard(workoutId: Long) = write { workoutDao.deleteWorkout(workoutId) }

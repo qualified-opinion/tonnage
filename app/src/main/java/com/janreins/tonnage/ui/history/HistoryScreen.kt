@@ -1,5 +1,6 @@
 package com.janreins.tonnage.ui.history
 
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.IconButton
@@ -61,6 +62,7 @@ fun HistoryScreen(
     workouts: List<WorkoutSummary>?,
     records: Map<Long, List<PersonalRecord>>,
     onOpen: (WorkoutSummary) -> Unit,
+    onLogPast: () -> Unit,
     modifier: Modifier = Modifier,
     backupError: String? = null,
     onOpenSettings: () -> Unit = {},
@@ -75,6 +77,7 @@ fun HistoryScreen(
             TopAppBar(
                 title = { Text("History") },
                 actions = {
+                    IconButton(onClick = onLogPast) { Icon(Icons.Filled.Add, contentDescription = "Log a past workout") }
                     if (!workouts.isNullOrEmpty()) {
                         IconButton(onClick = { searching = !searching; if (!searching) query = "" }) {
                             Icon(
@@ -105,7 +108,7 @@ fun HistoryScreen(
                 workouts.isEmpty() -> ComingSoon(
                     Icons.Filled.History,
                     "No workouts yet",
-                    "Finished workouts show up here. To bring in your Hevy history, use Import from Hevy on the Settings tab.",
+                    "Finished workouts show up here. Tap + to add one you did without the phone. To bring in your Hevy history, use Import from Hevy on the Settings tab.",
                     content,
                 )
                 else -> {
