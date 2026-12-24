@@ -196,4 +196,13 @@ class HistoryViewModel @JvmOverloads constructor(
     fun setDuration(set: WorkoutSet, seconds: Int?) {
         viewModelScope.launch { repository.setDuration(set.id, seconds) }
     }
+
+    fun setNotes(notes: String) {
+        val id = _openId.value ?: return
+        viewModelScope.launch { repository.setNotes(id, notes) }
+    }
+
+    fun setExerciseNotes(block: ExerciseBlock, notes: String) {
+        viewModelScope.launch { repository.setExerciseNotes(block.workoutExercise.id, notes) }
+    }
 }

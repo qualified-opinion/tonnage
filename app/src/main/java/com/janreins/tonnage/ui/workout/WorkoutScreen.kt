@@ -88,6 +88,7 @@ import com.janreins.tonnage.domain.Format
 import com.janreins.tonnage.domain.PersonalRecord
 import com.janreins.tonnage.domain.WorkoutStats
 import com.janreins.tonnage.timer.RestTimer
+import com.janreins.tonnage.ui.components.NoteField
 import com.janreins.tonnage.ui.theme.PrGold
 import kotlinx.coroutines.delay
 
@@ -128,6 +129,7 @@ fun WorkoutTab(
             onCompleteFilledAndSave = { viewModel.completeFilledAndFinish(onSaved) },
             onDiscard = viewModel::discard,
             onDismiss = viewModel::cancelFinish,
+            onNotesChange = viewModel::setNotes,
         )
     }
 }
@@ -432,6 +434,7 @@ internal fun ActiveWorkoutScreen(
                     onMoveDown = if (index < active.blocks.lastIndex) ({ viewModel.moveExercise(block, 1) }) else null,
                     onOpenExercise = { onOpenExercise(block.workoutExercise.exerciseId) },
                     foldWhenDone = true,
+                    onNotesChange = { viewModel.setExerciseNotes(block, it) },
                 )
             }
             item {
@@ -541,6 +544,7 @@ private fun FinishDialog(
     onCompleteFilledAndSave: () -> Unit,
     onDiscard: () -> Unit,
     onDismiss: () -> Unit,
+    onNotesChange: (String) -> Unit,
 ) {
     val summary = preview.summary
     val filled = summary.filledIncompleteSets
@@ -587,7 +591,7 @@ private fun FinishDialog(
         )
         return
     }
-    FinishScreen(preview, filledSets, onSave, onCompleteFilledAndSave, onDismiss)
+    FinishScreen(preview, filledSets, onSave, onCompleteFilledAndSave, onDismiss, onNotesChange)
 }
 
 /** The summary before saving, as a full screen: the numbers in tiles, records, muscles and any warnings. */
@@ -599,6 +603,7 @@ private fun FinishScreen(
     onSave: () -> Unit,
     onCompleteFilledAndSave: () -> Unit,
     onDismiss: () -> Unit,
+    onNotesChange: (String) -> Unit,
 ) {
     val summary = preview.summary
     val filled = summary.filledIncompleteSets
@@ -632,6 +637,7 @@ private fun FinishScreen(
                         StatTile(summary.completedSets.toString(), if (summary.completedSets == 1) "set" else "sets", Modifier.weight(1f))
                         StatTile(summary.exerciseCount.toString(), if (summary.exerciseCount == 1) "exercise" else "exercises", Modifier.weight(1f))
                     }
+                    NoteField(preview.workoutId, preview.notes, "Note about this workout", onNotesChange, Modifier.fillMaxWidth())
                     AchievementsSection(preview.achievements)
                     if (preview.muscles.isNotEmpty()) {
                         Text("Muscles worked", style = MaterialTheme.typography.titleSmall)

@@ -60,6 +60,8 @@ data class FinishPreview(
     val month: MonthStats? = null,
     /** The day this workout started, marked on the month calendar. */
     val day: LocalDate? = null,
+    val workoutId: Long = 0L,
+    val notes: String = "",
 )
 
 class WorkoutViewModel @JvmOverloads constructor(
@@ -198,6 +200,15 @@ class WorkoutViewModel @JvmOverloads constructor(
         viewModelScope.launch { repository.rename(workout.id, title) }
     }
 
+    fun setNotes(notes: String) {
+        val workout = active.value?.workout ?: return
+        viewModelScope.launch { repository.setNotes(workout.id, notes) }
+    }
+
+    fun setExerciseNotes(block: ExerciseBlock, notes: String) {
+        viewModelScope.launch { repository.setExerciseNotes(block.workoutExercise.id, notes) }
+    }
+
     fun addExercises(exerciseIds: List<String>) {
         val workout = active.value?.workout ?: return
         if (exerciseIds.isEmpty()) return
@@ -299,6 +310,8 @@ class WorkoutViewModel @JvmOverloads constructor(
                 achievements = rewards.first,
                 month = rewards.second,
                 day = Instant.ofEpochMilli(current.workout.startedAt).atZone(ZoneId.systemDefault()).toLocalDate(),
+                workoutId = current.workout.id,
+                notes = current.workout.notes,
             )
         }
     }
