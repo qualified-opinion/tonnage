@@ -281,6 +281,22 @@ class WorkoutRepositoryTest {
     }
 
     @Test
+    fun tickingPlannedRepsWithoutAWeightTakesLastTimesWeight() = runTest {
+        finishBench(null, Triple(80.0, 8, true))
+        val id = workouts.startEmpty()
+        workouts.addExercises(id, listOf("bench"), restSeconds = 90)
+        val previous = workouts.previousSets(listOf("bench"), routineId = null).getValue("bench").single()
+        val set = active().blocks.single().sets.single()
+        workouts.setReps(set.id, 6)
+
+        assertTrue(workouts.complete(set.id, TrackingType.WEIGHT_REPS, previous))
+
+        val ticked = active().blocks.single().sets.single()
+        assertEquals(80.0, ticked.weightKg!!, 0.0)
+        assertEquals(6, ticked.reps)
+    }
+
+    @Test
     fun finishingDropsBlankTickedSets() = runTest {
         val id = workouts.startEmpty()
         workouts.addExercises(id, listOf("bench"), restSeconds = 90)

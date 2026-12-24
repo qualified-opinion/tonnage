@@ -7,6 +7,8 @@ import androidx.room.Transaction
 import com.janreins.tonnage.data.model.Routine
 import com.janreins.tonnage.data.model.RoutineExercise
 import com.janreins.tonnage.data.model.RoutineSet
+import com.janreins.tonnage.domain.PremadeRoutine
+import com.janreins.tonnage.domain.PremadeRoutines
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -37,6 +39,9 @@ abstract class RoutineDao {
     @Query("SELECT COALESCE(MAX(position), -1) FROM routines")
     abstract suspend fun maxPosition(): Int
 
+    @Query("SELECT name FROM routines")
+    abstract suspend fun routineNames(): List<String>
+
     @Insert
     abstract suspend fun insertRoutine(routine: Routine): Long
 
@@ -66,6 +71,15 @@ abstract class RoutineDao {
         }
         replaceContents(id, exercises)
         return id
+    }
+
+    /** Adds premade routines after the existing ones, all or none, numbering a name that's taken. */
+    @Transaction
+    open suspend fun addPremade(routines: List<PremadeRoutine>, createdAt: Long) {
+        routines.forEach { routine ->
+            val name = PremadeRoutines.freeName(routine.name, routineNames())
+            save(Routine(name = name, createdAt = createdAt), routine.toEntities())
+        }
     }
 
     /** Writes a routine's exercises and sets, replacing whatever it had before. */
