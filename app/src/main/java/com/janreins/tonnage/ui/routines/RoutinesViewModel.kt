@@ -12,6 +12,7 @@ import com.janreins.tonnage.data.model.WorkoutSet
 import com.janreins.tonnage.data.repository.RoutineRepository
 import com.janreins.tonnage.data.settings.SettingsStore
 import com.janreins.tonnage.domain.ExerciseBlock
+import com.janreins.tonnage.domain.PremadeRoutine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -92,6 +93,25 @@ class RoutinesViewModel @JvmOverloads constructor(
             repository.delete(routineId)
             AutoBackup.afterChange(getApplication())
         }
+    }
+
+    /** Names of the premade routines added since the premade list was opened, so a second tap can't add one twice. */
+    private val _addedPremade = MutableStateFlow(emptySet<String>())
+    val addedPremade: StateFlow<Set<String>> = _addedPremade.asStateFlow()
+
+    /** Adds the ones not added yet to the user's routines. */
+    fun addPremade(routines: List<PremadeRoutine>) {
+        val new = routines.filter { it.name !in _addedPremade.value }
+        if (new.isEmpty()) return
+        _addedPremade.value += new.map { it.name }
+        viewModelScope.launch {
+            repository.addPremade(new)
+            AutoBackup.afterChange(getApplication())
+        }
+    }
+
+    fun closePremade() {
+        _addedPremade.value = emptySet()
     }
 
     fun close() {

@@ -11,6 +11,7 @@ import com.janreins.tonnage.data.model.RoutineSummary
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
+import com.janreins.tonnage.domain.PremadeRoutine
 import com.janreins.tonnage.domain.RoutineStats
 
 class RoutineRepository(
@@ -56,6 +57,9 @@ class RoutineRepository(
         Routine(id = id, name = name.trim().ifEmpty { "Routine" }, createdAt = now()),
         exercises,
     )
+
+    /** Copies premade routines into the user's own list; existing routines are never changed. */
+    suspend fun addPremade(routines: List<PremadeRoutine>) = routineDao.addPremade(routines, now())
 
     suspend fun delete(routineId: Long) = routineDao.deleteRoutine(routineId)
 

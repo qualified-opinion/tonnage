@@ -69,6 +69,7 @@ import com.janreins.tonnage.ui.history.HistoryViewModel
 import com.janreins.tonnage.ui.history.WorkoutDetailScreen
 import com.janreins.tonnage.ui.progress.ProgressScreen
 import com.janreins.tonnage.ui.progress.ProgressViewModel
+import com.janreins.tonnage.ui.routines.PremadeRoutinesScreen
 import com.janreins.tonnage.ui.routines.RoutineEditorScreen
 import com.janreins.tonnage.ui.routines.RoutinesViewModel
 import com.janreins.tonnage.ui.settings.AutoBackupInfo
@@ -123,6 +124,9 @@ private fun TonnageApp() {
     var tab by rememberSaveable { mutableStateOf(MainTab.WORKOUT) }
     var openExerciseId by rememberSaveable { mutableStateOf<String?>(null) }
     var showBodyWeight by rememberSaveable { mutableStateOf(false) }
+    var showPremade by rememberSaveable { mutableStateOf(false) }
+    // Keeps the open plan and scroll position while one of its exercises is open on top.
+    val premadeState = rememberSaveableStateHolder()
     // Which screen the exercise picker adds to, or null when it's closed.
     var pickerTarget by rememberSaveable { mutableStateOf<PickerTarget?>(null) }
     var pickerSelection by rememberSaveable { mutableStateOf(listOf<String>()) }
@@ -215,6 +219,23 @@ private fun TonnageApp() {
                 onDelete = bodyWeightViewModel::delete,
                 onBack = { showBodyWeight = false },
             )
+        }
+        showPremade -> {
+            val added by routinesViewModel.addedPremade.collectAsStateWithLifecycle()
+            premadeState.SaveableStateProvider("premade") {
+                PremadeRoutinesScreen(
+                    library = library,
+                    existingNames = routines.map { it.routine.name },
+                    added = added,
+                    onAdd = routinesViewModel::addPremade,
+                    onOpenExercise = { openExerciseId = it },
+                    onClose = {
+                        showPremade = false
+                        premadeState.removeState("premade")
+                        routinesViewModel.closePremade()
+                    },
+                )
+            }
         }
         target != null -> {
             val close = { pickerTarget = null; pickerSelection = emptyList() }
@@ -311,6 +332,7 @@ private fun TonnageApp() {
                             onEdit = routinesViewModel::edit,
                             onDuplicate = routinesViewModel::duplicate,
                             onDelete = routinesViewModel::delete,
+                            onBrowsePremade = { showPremade = true },
                         ),
                         viewModel = workoutViewModel,
                         onAddExercise = { pickerTarget = PickerTarget.WORKOUT },

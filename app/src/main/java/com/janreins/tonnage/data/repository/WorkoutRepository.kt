@@ -210,14 +210,17 @@ class WorkoutRepository(
 
     /**
      * Ticks a set off, as Hevy does: a blank set is first filled with [previous] (last time's set
-     * at the same position), and stays unticked when there is nothing to fill it with. Returns
-     * whether the set is now ticked.
+     * at the same position), and stays unticked when there is nothing to fill it with. A set with
+     * planned reps but no weight, as premade routines have, takes last time's weight and keeps its
+     * reps. Returns whether the set is now ticked.
      */
     suspend fun complete(setId: Long, trackingType: TrackingType, previous: WorkoutSet?): Boolean = write {
         val set = workoutDao.getSet(setId) ?: return@write false
         if (!SetInput.isFilled(set, trackingType)) {
             if (previous == null || !SetInput.isFilled(previous, trackingType)) return@write false
             workoutDao.updateValues(setId, previous.weightKg, previous.reps, previous.distanceKm, previous.durationSec)
+        } else if (trackingType == TrackingType.WEIGHT_REPS && set.weightKg == null && previous?.weightKg != null) {
+            workoutDao.updateValues(setId, previous.weightKg, set.reps, set.distanceKm, set.durationSec)
         }
         workoutDao.updateCompleted(setId, true, now())
         true

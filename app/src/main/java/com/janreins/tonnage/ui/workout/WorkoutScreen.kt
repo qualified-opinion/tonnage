@@ -98,6 +98,7 @@ class RoutineListActions(
     val onEdit: (Long) -> Unit,
     val onDuplicate: (Long) -> Unit,
     val onDelete: (Long) -> Unit,
+    val onBrowsePremade: () -> Unit,
 )
 
 /** The Workout tab: quick start and routines, or the workout being logged. */
@@ -176,6 +177,11 @@ private fun StartWorkout(
                         Text("New routine")
                     }
                 }
+                OutlinedButton(onClick = actions.onBrowsePremade, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                    Icon(Icons.Filled.FitnessCenter, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Browse premade routines")
+                }
             }
             if (routines.isEmpty()) {
                 item {
@@ -186,7 +192,7 @@ private fun StartWorkout(
                         Icon(Icons.Filled.FitnessCenter, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(40.dp))
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            "No routines yet. Save the workouts you repeat, like Push A or Legs, and start them with one tap.",
+                            "No routines yet. Add a premade one, or save the workouts you repeat, like Push A or Legs, and start them with one tap.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
