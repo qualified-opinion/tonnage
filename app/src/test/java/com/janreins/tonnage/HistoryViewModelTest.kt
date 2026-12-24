@@ -24,6 +24,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -132,6 +133,50 @@ class HistoryViewModelTest {
         model.finishEditing()
         val updated = model.records.first { it[id]?.any { r -> r.kind == PrKind.HEAVIEST_WEIGHT && r.value == 65.0 } == true }
         assertEquals(50.0, updated.getValue(id).single { it.kind == PrKind.HEAVIEST_WEIGHT }.previous, 0.0)
+    }
+
+    private suspend fun joinNewJobs(action: () -> Unit) {
+        val jobs = model.viewModelScope.coroutineContext[Job]!!.children.toSet()
+        action()
+        model.viewModelScope.coroutineContext[Job]!!.children.filter { it !in jobs }.toList().forEach { it.join() }
+    }
+
+    @Test fun aPastWorkoutOpensForEditingAndIsKeptOnceItHasASet() = runTest {
+        startWorkout() // A workout in progress stays as it is.
+        joinNewJobs { model.logPast() }
+        val id = model.openId.value!!
+        assertTrue(model.editing.value)
+        joinNewJobs { model.addExercises(listOf("bench")) }
+        val set = db.workoutDao().observeSetsForWorkout(id).first().single()
+        joinNewJobs { model.setReps(set, 8) }
+        joinNewJobs { model.finishEditing() }
+        assertEquals(id, model.openId.value)
+        assertEquals(listOf(id), workouts.observeHistory().first().map { it.id })
+        assertTrue(workouts.getActive() != null)
+    }
+
+    @Test fun aPastWorkoutLeftEmptyIsNotKept() = runTest {
+        joinNewJobs { model.logPast() }
+        joinNewJobs { model.finishEditing() }
+        assertNull(model.openId.value)
+        assertEquals(0, workouts.observeHistory().first().size)
+        joinNewJobs { model.logPast() }
+        joinNewJobs { model.close() }
+        assertEquals(0, workouts.observeHistory().first().size)
+    }
+
+    @Test fun anOlderWorkoutEmptiedInEditModeIsStillThere() = runTest {
+        val id = startWorkout()
+        val set = workouts.observeActive().first()!!.blocks.single().sets.single()
+        workouts.setReps(set.id, 8)
+        workouts.setCompleted(set.id, true)
+        workouts.finish(id)
+        openAndWait(id)
+        model.startEditing()
+        workouts.setReps(set.id, null)
+        joinNewJobs { model.finishEditing() }
+        assertEquals(id, model.openId.value)
+        assertEquals(listOf(id), workouts.observeHistory().first().map { it.id })
     }
 
 }

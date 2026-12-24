@@ -58,6 +58,9 @@ class HistoryViewModel @JvmOverloads constructor(
 
     private var openJob: Job? = null
 
+    /** The workout [logPast] made, until Done: left without exercises, it isn't kept. */
+    private var newPastId: Long? = null
+
     fun open(workoutId: Long) {
         openJob?.cancel()
         _editing.value = false
@@ -66,6 +69,19 @@ class HistoryViewModel @JvmOverloads constructor(
             // Recover blank edit-mode rows left behind if the app was killed before Done.
             if (db.workoutDao().getWorkout(workoutId)?.endedAt != null) repository.tidyEdited(workoutId)
             _openId.value = workoutId
+        }
+    }
+
+    /** Adds a workout done without the phone and opens it to fill in. */
+    fun logPast() {
+        openJob?.cancel()
+        _editing.value = false
+        _openId.value = null
+        openJob = viewModelScope.launch {
+            val id = repository.logPast()
+            newPastId = id
+            _editing.value = true
+            _openId.value = id
         }
     }
 
@@ -81,9 +97,15 @@ class HistoryViewModel @JvmOverloads constructor(
 
     fun finishEditing() {
         val id = _openId.value ?: return
+        val isNew = id == newPastId
+        newPastId = null
         _editing.value = false
         viewModelScope.launch {
             repository.tidyEdited(id)
+            if (isNew && db.workoutDao().getWorkoutExercises(id).isEmpty()) {
+                if (_openId.value == id) _openId.value = null
+                repository.discard(id)
+            }
             AutoBackup.afterChange(getApplication())
         }
     }
@@ -105,6 +127,22 @@ class HistoryViewModel @JvmOverloads constructor(
         val id = _openId.value ?: return
         viewModelScope.launch {
             repository.rename(id, title)
+            AutoBackup.afterChange(getApplication())
+        }
+    }
+
+    fun setStart(startedAt: Long) {
+        val id = _openId.value ?: return
+        viewModelScope.launch {
+            repository.setStart(id, startedAt)
+            AutoBackup.afterChange(getApplication())
+        }
+    }
+
+    fun setLength(lengthMs: Long) {
+        val id = _openId.value ?: return
+        viewModelScope.launch {
+            repository.setLength(id, lengthMs)
             AutoBackup.afterChange(getApplication())
         }
     }
