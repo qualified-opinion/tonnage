@@ -72,7 +72,10 @@ class FormatTest {
     fun setTargetsByTrackingType() {
         val set = WorkoutSet(workoutExerciseId = 1, position = 0, weightKg = 60.0, reps = 8, durationSec = 90, distanceKm = 5.0)
         assertEquals("60 kg × 8", Format.setTarget(set, TrackingType.WEIGHT_REPS))
-        assertEquals("8 reps", Format.setTarget(set, TrackingType.BODYWEIGHT_REPS))
+        assertEquals("+60 kg × 8", Format.setTarget(set, TrackingType.BODYWEIGHT_REPS))
+        assertEquals("8 reps", Format.setTarget(set.copy(weightKg = null), TrackingType.BODYWEIGHT_REPS))
+        assertEquals("8 reps", Format.setTarget(set.copy(weightKg = 0.0), TrackingType.BODYWEIGHT_REPS))
+        assertEquals("+60 kg", Format.setTarget(set.copy(reps = null), TrackingType.BODYWEIGHT_REPS))
         assertEquals("1:30", Format.setTarget(set, TrackingType.DURATION))
         assertEquals("5 km in 1:30", Format.setTarget(set, TrackingType.DISTANCE_DURATION))
         assertEquals("", Format.setTarget(WorkoutSet(workoutExerciseId = 1, position = 0), TrackingType.WEIGHT_REPS))
@@ -87,6 +90,7 @@ class FormatTest {
         assertEquals("× 8", Format.compactSet(set(reps = 8), TrackingType.WEIGHT_REPS))
         assertEquals("", Format.compactSet(set(), TrackingType.WEIGHT_REPS))
         assertEquals("12 reps", Format.compactSet(set(reps = 12), TrackingType.BODYWEIGHT_REPS))
+        assertEquals("+7.5kg × 8", Format.compactSet(set(7.5, 8), TrackingType.BODYWEIGHT_REPS))
         assertEquals("1:30", Format.compactSet(set(sec = 90), TrackingType.DURATION))
         assertEquals("5km 25:00", Format.compactSet(set(km = 5.0, sec = 1500), TrackingType.DISTANCE_DURATION))
     }

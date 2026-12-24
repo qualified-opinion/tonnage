@@ -71,6 +71,15 @@ class ProgressionTest {
     }
 
     @Test
+    fun addedWeightProgressesLikeAnyOtherWeight() {
+        fun hint(vararg previous: WorkoutSet) = Progression.hint(previous.toList(), TrackingType.BODYWEIGHT_REPS, emptyList())
+        assertEquals(ProgressionHint("Last: +10 × 8, 8 · try +12.5 × 8", 12.5, 8), hint(set(10.0, 8), set(10.0, 8)))
+        assertEquals(ProgressionHint("Last: +10 × 8, 6 · try +10 × 8 on all sets", 10.0, 8), hint(set(10.0, 8), set(10.0, 6)))
+        // A warm-up's weight, or a 0 typed for none, is not added weight.
+        assertEquals(ProgressionHint("Last: 12 · try 13", null, 13), hint(set(5.0, 5, SetType.WARMUP), set(0.0, 12)))
+    }
+
+    @Test
     fun durationAndDistanceGetNoHint() {
         val previous = listOf(WorkoutSet(workoutExerciseId = 1, position = 0, distanceKm = 5.0, durationSec = 1500, completed = true))
         assertNull(Progression.hint(previous, TrackingType.DURATION, emptyList()))

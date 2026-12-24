@@ -12,6 +12,7 @@ import com.janreins.tonnage.data.model.RoutineSet
 import com.janreins.tonnage.data.model.SetType
 import com.janreins.tonnage.data.model.TrackingType
 import com.janreins.tonnage.data.model.Workout
+import com.janreins.tonnage.data.model.WorkoutSet
 import com.janreins.tonnage.data.repository.ExerciseRepository
 import com.janreins.tonnage.data.repository.WorkoutRepository
 import com.janreins.tonnage.domain.WorkoutStats
@@ -294,6 +295,25 @@ class WorkoutRepositoryTest {
         val ticked = active().blocks.single().sets.single()
         assertEquals(80.0, ticked.weightKg!!, 0.0)
         assertEquals(6, ticked.reps)
+    }
+
+    @Test
+    fun addedWeightStaysWhenRepsAreFilledAndIsNeverAddedToTypedReps() = runTest {
+        db.exerciseDao().insertAll(listOf(bench.copy(id = "pullup", name = "Pullups", trackingType = TrackingType.BODYWEIGHT_REPS)))
+        val id = workouts.startEmpty()
+        workouts.addExercises(id, listOf("pullup"), restSeconds = 90)
+        val rowId = active().blocks.single().workoutExercise.id
+        repeat(2) { workouts.addSet(rowId) }
+        val (blank, weightOnly, repsOnly) = active().blocks.single().sets.map { it.id }
+        workouts.setWeight(weightOnly, 15.0)
+        workouts.setReps(repsOnly, 6)
+        val previous = WorkoutSet(workoutExerciseId = 0, position = 0, weightKg = 10.0, reps = 8, completed = true)
+
+        listOf(blank, weightOnly, repsOnly).forEach { assertTrue(workouts.complete(it, TrackingType.BODYWEIGHT_REPS, previous)) }
+
+        assertEquals(listOf(10.0 to 8, 15.0 to 8, null to 6), active().blocks.single().sets.map { it.weightKg to it.reps })
+        workouts.finish(id)
+        assertEquals(200.0, workouts.observeHistory().first().single().volumeKg, 0.0)
     }
 
     @Test

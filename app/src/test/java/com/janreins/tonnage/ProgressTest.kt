@@ -75,7 +75,32 @@ class ProgressTest {
         val session = Progress.sessions(pushUps, "pushups").single()
         assertEquals(15.0, session.values.getValue(ProgressMetric.MOST_REPS), 0.0)
         assertEquals(27.0, session.values.getValue(ProgressMetric.TOTAL_REPS), 0.0)
-        assertEquals(listOf(ProgressMetric.MOST_REPS, ProgressMetric.TOTAL_REPS), ProgressMetric.forType(TrackingType.BODYWEIGHT_REPS))
+        assertEquals("15 reps", session.bestSet)
+        assertEquals(listOf(ProgressMetric.MOST_REPS, ProgressMetric.TOTAL_REPS), Progress.chartMetrics(listOf(session), TrackingType.BODYWEIGHT_REPS))
+    }
+
+    @Test
+    fun addedWeightIsChartedOnceThereIsSomeAndCountsAsGettingBetter() {
+        fun pullUp(workoutId: Long, date: String, weight: Double?, reps: Int) =
+            set(workoutId, date, exerciseId = "pullup", type = TrackingType.BODYWEIGHT_REPS, weight = weight, reps = reps)
+        val type = TrackingType.BODYWEIGHT_REPS
+        val sessions = Progress.sessions(
+            listOf(
+                pullUp(1, "2026-07-06", null, 10),
+                pullUp(2, "2026-07-13", null, 8),
+                pullUp(2, "2026-07-13", 5.0, 8),
+                pullUp(3, "2026-07-20", 10.0, 5),
+            ),
+            "pullup",
+        )
+        assertEquals(listOf("10 reps", "+5 kg × 8", "+10 kg × 5"), sessions.map { it.bestSet })
+        assertEquals(listOf(0.0, 5.0, 10.0), sessions.map { it.values.getValue(ProgressMetric.ADDED_WEIGHT) })
+        assertEquals("10 kg", ProgressMetric.ADDED_WEIGHT.format(10.0))
+        assertEquals(ProgressMetric.ADDED_WEIGHT, Progress.chartMetrics(sessions, type).last())
+        // Fewer reps than the first workout, but more kilos each time: not stuck.
+        assertEquals(2, Progress.sessionsSinceBest(sessions, ProgressMetric.MOST_REPS))
+        assertEquals(0, Progress.sessionsSinceBest(sessions, type))
+        assertEquals(1, Progress.sessionsSinceBest(sessions.take(2).map { it.copy(values = it.values - ProgressMetric.ADDED_WEIGHT) }, type))
     }
 
     @Test

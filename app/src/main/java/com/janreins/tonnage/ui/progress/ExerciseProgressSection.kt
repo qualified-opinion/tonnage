@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.janreins.tonnage.data.model.TrackingType
 import com.janreins.tonnage.domain.ExerciseSession
+import com.janreins.tonnage.domain.Progress
 import com.janreins.tonnage.domain.ProgressMetric
 import com.janreins.tonnage.ui.components.ChartPoint
 import com.janreins.tonnage.ui.components.LineChart
@@ -40,7 +41,7 @@ internal fun date(ms: Long, pattern: String): String =
 /** An exercise's progress chart, with a choice of what to plot and over how long. */
 @Composable
 fun ExerciseProgressSection(sessions: List<ExerciseSession>, trackingType: TrackingType, modifier: Modifier = Modifier) {
-    val metrics = ProgressMetric.forType(trackingType)
+    val metrics = Progress.chartMetrics(sessions, trackingType)
     var metricName by rememberSaveable(trackingType) { mutableStateOf(metrics.first().name) }
     var rangeName by rememberSaveable { mutableStateOf(ChartRange.ALL.name) }
     val metric = metrics.firstOrNull { it.name == metricName } ?: metrics.first()

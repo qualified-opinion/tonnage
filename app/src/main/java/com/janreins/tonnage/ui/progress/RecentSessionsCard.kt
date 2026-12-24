@@ -32,7 +32,7 @@ fun RecentSessionsCard(sessions: List<ExerciseSession>, trackingType: TrackingTy
     if (sessions.isEmpty()) return
     val headline = ProgressMetric.forType(trackingType).first()
     val showVolume = trackingType == TrackingType.WEIGHT_REPS
-    val stalled = Progress.sessionsSinceBest(sessions, headline)
+    val stalled = Progress.sessionsSinceBest(sessions, trackingType)
     val rows = Progress.newestSessions(sessions)
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Card(modifier.fillMaxWidth()) {
