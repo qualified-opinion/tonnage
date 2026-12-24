@@ -66,6 +66,7 @@ import com.janreins.tonnage.domain.WorkoutStats
 /** What the set row edits for each way of logging an exercise. */
 private enum class Field(val header: String, val placeholder: String, val kind: CellKind, val spokenName: String) {
     WEIGHT("KG", "0", CellKind.WEIGHT, "weight, kg"),
+    ADDED_WEIGHT("+KG", "0", CellKind.WEIGHT, "added weight, kg"),
     REPS("REPS", "0", CellKind.REPS, "reps"),
     DISTANCE("KM", "0", CellKind.DISTANCE, "distance, km"),
     TIME("TIME", "0:00", CellKind.DURATION, "time"),
@@ -74,6 +75,7 @@ private enum class Field(val header: String, val placeholder: String, val kind: 
 /** How a set's stored value for [field] reads in its cell. */
 private fun cellText(field: Field, set: WorkoutSet): String = when (field) {
     Field.WEIGHT -> Format.number(set.weightKg)
+    Field.ADDED_WEIGHT -> Format.number(set.weightKg?.takeIf { it > 0.0 })
     Field.REPS -> set.reps?.toString() ?: ""
     Field.DISTANCE -> Format.number(set.distanceKm)
     Field.TIME -> set.durationSec?.let { Format.duration(it * 1000L) } ?: ""
@@ -81,7 +83,7 @@ private fun cellText(field: Field, set: WorkoutSet): String = when (field) {
 
 private fun fieldsFor(type: TrackingType): List<Field> = when (type) {
     TrackingType.WEIGHT_REPS -> listOf(Field.WEIGHT, Field.REPS)
-    TrackingType.BODYWEIGHT_REPS -> listOf(Field.REPS)
+    TrackingType.BODYWEIGHT_REPS -> listOf(Field.ADDED_WEIGHT, Field.REPS)
     TrackingType.DURATION -> listOf(Field.TIME)
     TrackingType.DISTANCE_DURATION -> listOf(Field.DISTANCE, Field.TIME)
 }
@@ -466,7 +468,7 @@ private fun SetRow(
                 contentDescription = "Set $number ${field.spokenName}",
                 onChange = { text ->
                     when (field) {
-                        Field.WEIGHT -> actions.onWeight(set, Format.parseDecimal(text))
+                        Field.WEIGHT, Field.ADDED_WEIGHT -> actions.onWeight(set, Format.parseDecimal(text))
                         Field.REPS -> actions.onReps(set, Format.parseInt(text))
                         Field.DISTANCE -> actions.onDistance(set, Format.parseDecimal(text))
                         Field.TIME -> actions.onDuration(set, Format.parseDuration(text))

@@ -35,6 +35,7 @@ enum class PrKind(val label: String) {
     HEAVIEST_WEIGHT("Heaviest weight"),
     BEST_ONE_REP_MAX("Best estimated 1RM"),
     MOST_REPS("Most reps"),
+    MOST_ADDED_WEIGHT("Heaviest added weight"),
 }
 
 data class PersonalRecord(
@@ -111,13 +112,13 @@ object WorkoutStats {
     /** The records tracked for each way of logging an exercise. */
     fun recordKinds(type: TrackingType): List<PrKind> = when (type) {
         TrackingType.WEIGHT_REPS -> listOf(PrKind.HEAVIEST_WEIGHT, PrKind.BEST_ONE_REP_MAX)
-        TrackingType.BODYWEIGHT_REPS -> listOf(PrKind.MOST_REPS)
+        TrackingType.BODYWEIGHT_REPS -> listOf(PrKind.MOST_REPS, PrKind.MOST_ADDED_WEIGHT)
         else -> emptyList()
     }
 
     /** A set's value for one kind of record; 0 when it doesn't count. */
     fun recordValue(kind: PrKind, weightKg: Double?, reps: Int?): Double = when (kind) {
-        PrKind.HEAVIEST_WEIGHT -> if ((reps ?: 0) > 0) weightKg ?: 0.0 else 0.0
+        PrKind.HEAVIEST_WEIGHT, PrKind.MOST_ADDED_WEIGHT -> if ((reps ?: 0) > 0) weightKg ?: 0.0 else 0.0
         PrKind.BEST_ONE_REP_MAX -> estimatedOneRepMax(weightKg ?: 0.0, reps ?: 0)
         PrKind.MOST_REPS -> (reps ?: 0).toDouble()
     }

@@ -48,11 +48,12 @@ object WorkoutCsv {
 
     /** weight_kg, reps, distance_km, duration_seconds, volume_kg: only what this way of logging uses. */
     private fun values(set: WorkoutSet, type: TrackingType?): List<String> {
-        val weight = type == null || type == TrackingType.WEIGHT_REPS
+        val addedWeight = type == TrackingType.BODYWEIGHT_REPS && (set.weightKg ?: 0.0) > 0.0
+        val weight = type == null || type == TrackingType.WEIGHT_REPS || addedWeight
         val reps = type == null || type == TrackingType.WEIGHT_REPS || type == TrackingType.BODYWEIGHT_REPS
         val distance = type == null || type == TrackingType.DISTANCE_DURATION
         val duration = type == null || type == TrackingType.DURATION || type == TrackingType.DISTANCE_DURATION
-        val volume = type == TrackingType.WEIGHT_REPS && set.type != SetType.WARMUP && set.weightKg != null && set.reps != null
+        val volume = (type == TrackingType.WEIGHT_REPS || addedWeight) && set.type != SetType.WARMUP && set.weightKg != null && set.reps != null
         return listOf(
             if (weight) number(set.weightKg, 3) else "",
             if (reps) set.reps?.toString().orEmpty() else "",

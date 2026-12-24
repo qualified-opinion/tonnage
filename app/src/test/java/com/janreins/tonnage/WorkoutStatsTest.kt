@@ -169,6 +169,31 @@ class WorkoutStatsTest {
         assertEquals(PrKind.MOST_REPS, record.kind)
         assertEquals(10.0, record.previous, 0.0)
     }
+
+    @Test
+    fun addedWeightHasItsOwnRecordAndVolume() {
+        // The first added weight has nothing to beat, and lighter reps-only sets still hold most reps.
+        val records = WorkoutStats.recordsByWorkout(
+            listOf(
+                recordSet(1, day = 1, pullup, setId = 1, weight = null, reps = 10),
+                recordSet(2, day = 2, pullup, setId = 2, weight = 10.0, reps = 6),
+                recordSet(3, day = 3, pullup, setId = 3, weight = 12.5, reps = 5),
+            ),
+        )
+        assertEquals(setOf(3L), records.keys)
+        val record = records.getValue(3).single()
+        assertEquals(PrKind.MOST_ADDED_WEIGHT, record.kind)
+        assertEquals(10.0, record.previous, 0.0)
+        assertEquals("12.5 kg", WorkoutStats.recordText(record.kind, record.value))
+
+        val today = listOf(block(pullup, 1, set(12.5, 5), set(null, 8)))
+        assertEquals(
+            listOf(PrKind.MOST_ADDED_WEIGHT),
+            WorkoutStats.detectRecords(today, listOf(PastSet("pullup", null, 10), PastSet("pullup", 10.0, 6))).map { it.kind },
+        )
+        assertEquals(62.5, WorkoutStats.summarize(today, startedAt = 0, now = 1).volumeKg, 0.0)
+    }
+
     @Test
     fun repeatedExerciseBlocksProduceOneRecordPerKind() {
         val blocks = listOf(

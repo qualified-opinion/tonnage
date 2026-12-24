@@ -66,13 +66,21 @@ class WorkoutCsvTest {
     @Test
     fun otherWaysOfLoggingLeaveUnusedCellsEmpty() {
         val rows = lines(csv(workout(1, "Mixed", "2026-10-20T07:30",
-            "pullup" to listOf(set(0, weight = 5.0, reps = 12)),
+            "pullup" to listOf(set(0, reps = 12), set(1, weight = 0.0, reps = 12)),
             "plank" to listOf(set(0, seconds = 90)),
             "run" to listOf(set(0, km = 5.25, seconds = 1500)),
         )))
         assertEquals(",12,,,", rows[1].split(",").drop(7).joinToString(","))
-        assertEquals(",,,90,", rows[2].split(",").drop(7).joinToString(","))
-        assertEquals(",,5.25,1500,", rows[3].split(",").drop(7).joinToString(","))
+        assertEquals(",12,,,", rows[2].split(",").drop(7).joinToString(","))
+        assertEquals(",,,90,", rows[3].split(",").drop(7).joinToString(","))
+        assertEquals(",,5.25,1500,", rows[4].split(",").drop(7).joinToString(","))
+    }
+
+    @Test
+    fun addedWeightOnBodyweightSetsIsWrittenWithItsVolume() {
+        val rows = lines(csv(workout(1, "Pull", "2026-10-20T07:30", "pullup" to listOf(set(0, 5.0, 3, type = SetType.WARMUP), set(1, 10.0, 8)))))
+        assertEquals("5,3,,,", rows[1].split(",").drop(7).joinToString(","))
+        assertEquals("10,8,,,80", rows[2].split(",").drop(7).joinToString(","))
     }
 
     @Test
