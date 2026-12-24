@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -63,6 +64,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -331,7 +333,7 @@ private const val ROUTINE_PICTURES = 5
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ActiveWorkoutScreen(
+internal fun ActiveWorkoutScreen(
     active: ActiveWorkout,
     previous: Map<String, List<WorkoutSet>>,
     rest: RestTimer.State?,
@@ -398,7 +400,9 @@ private fun ActiveWorkoutScreen(
     ) { padding ->
         val notificationsAvailable by viewModel.notificationsAvailable.collectAsStateWithLifecycle()
         val context = LocalContext.current
-        LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        // The place in the list is kept per workout, so the next workout starts at the top.
+        val listState = key(active.workout.id) { rememberLazyListState() }
+        LazyColumn(Modifier.padding(padding).fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
                 RestNotificationNotice(notificationsAvailable) {
                     context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
