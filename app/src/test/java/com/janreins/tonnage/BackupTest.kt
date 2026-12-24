@@ -431,7 +431,8 @@ class BackupTest {
         assertNull(copy.savedAt())
         copy.save("older".toByteArray())
         copy.save(BackupJson.encode(before))
-        assertEquals(before, copy.read())
+        // A file leaves out workout and set ids, so compare what is written, not the objects.
+        assertEquals(BackupJson.write(before), BackupJson.write(copy.read()))
 
         val unwritable = RestoreCopy(File(context.filesDir, "missing/folder").also { it.parentFile!!.writeText("a file, not a folder") })
         val empty = before.copy(workouts = emptyList(), routines = emptyList())
