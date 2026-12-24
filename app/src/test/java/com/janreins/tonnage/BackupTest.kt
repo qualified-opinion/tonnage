@@ -8,6 +8,7 @@ import com.janreins.tonnage.data.backup.BackupFormatException
 import com.janreins.tonnage.data.backup.BackupJson
 import com.janreins.tonnage.data.backup.BackupRepository
 import com.janreins.tonnage.data.backup.BackupTooLargeException
+import com.janreins.tonnage.data.backup.RestoreCopy
 import com.janreins.tonnage.data.backup.WorkoutInProgressException
 import com.janreins.tonnage.data.local.AppDatabase
 import com.janreins.tonnage.data.model.Exercise
@@ -31,6 +32,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35])
@@ -409,6 +411,32 @@ class BackupTest {
         }
         assertEquals(active, workouts.getActive()?.id)
         assertEquals(1, workouts.observeHistory().first().size)
+    }
+
+    @Test
+    fun aRefusedRestoreNeverReachesTheCopyStep() = runTest {
+        val contents = backupOf(db)
+        val twice = contents.copy(routines = contents.routines + contents.routines)
+        var copies = 0
+        assertTrue(runCatching { BackupRepository(db).restore(twice) { copies++ } }.isFailure)
+        assertEquals("The earlier copy must stay", 0, copies)
+        BackupRepository(db).restore(contents) { copies++ }
+        assertEquals(1, copies)
+    }
+
+    @Test
+    fun aRestoreCopyReadsBackAndAFailedOneBlocksTheRestore() = runTest {
+        val before = backupOf(db)
+        val copy = RestoreCopy(File(context.filesDir, "copy-test.json"))
+        assertNull(copy.savedAt())
+        copy.save("older".toByteArray())
+        copy.save(BackupJson.encode(before))
+        assertEquals(before, copy.read())
+
+        val unwritable = RestoreCopy(File(context.filesDir, "missing/folder").also { it.parentFile!!.writeText("a file, not a folder") })
+        val empty = before.copy(workouts = emptyList(), routines = emptyList())
+        assertTrue(runCatching { BackupRepository(db).restore(empty) { unwritable.save(BackupJson.encode(before)) } }.isFailure)
+        assertEquals(before, backupOf(db))
     }
 
     private fun day(date: String) = java.time.LocalDate.parse(date).toEpochDay()

@@ -65,6 +65,8 @@ fun HistoryScreen(
     backupError: String? = null,
     onOpenSettings: () -> Unit = {},
     exerciseNames: Map<Long, List<String>> = emptyMap(),
+    remindBackup: Boolean = false,
+    onSnoozeBackup: () -> Unit = {},
 ) {
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -88,7 +90,11 @@ fun HistoryScreen(
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            backupError?.let { BackupWarning(it, onOpenSettings) }
+            if (backupError != null) {
+                BackupWarning(backupError, onOpenSettings)
+            } else if (remindBackup) {
+                BackupReminderCard(onOpenSettings, onSnoozeBackup)
+            }
             if (searching && !workouts.isNullOrEmpty()) {
                 OutlinedTextField(
                     value = query,
@@ -181,6 +187,23 @@ private fun BackupWarning(error: String, onOpenSettings: () -> Unit) {
                 Text("The last one failed: $error", style = MaterialTheme.typography.bodySmall)
             }
             TextButton(onClick = onOpenSettings) { Text("Fix") }
+        }
+    }
+}
+
+@Composable
+private fun BackupReminderCard(onOpenSettings: () -> Unit, onSnooze: () -> Unit) {
+    Card(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
+        Column(Modifier.padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 4.dp)) {
+            Text("Your latest workouts aren't backed up", style = MaterialTheme.typography.titleSmall)
+            Text(
+                "They're only on this phone. Pick a folder once in Settings, under Automatic backup, and it's done after every workout.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onSnooze) { Text("Not now") }
+                TextButton(onClick = onOpenSettings) { Text("Open Settings") }
+            }
         }
     }
 }

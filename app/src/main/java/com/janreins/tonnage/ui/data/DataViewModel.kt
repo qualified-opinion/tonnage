@@ -11,8 +11,11 @@ import com.janreins.tonnage.data.backup.BackupFormatException
 import com.janreins.tonnage.data.backup.BackupJson
 import com.janreins.tonnage.data.backup.BackupRepository
 import com.janreins.tonnage.data.backup.BackupTooLargeException
+import com.janreins.tonnage.data.backup.RestoreCopy
+import com.janreins.tonnage.data.backup.RestoreCopyException
 import com.janreins.tonnage.data.backup.WorkoutCsv
 import com.janreins.tonnage.data.backup.WorkoutInProgressException
+import com.janreins.tonnage.data.backup.isEmpty
 import com.janreins.tonnage.data.hevy.FileTooLargeException
 import com.janreins.tonnage.data.hevy.HevyFormatException
 import com.janreins.tonnage.data.hevy.BACKUP_BYTE_LIMIT
@@ -62,9 +65,10 @@ sealed interface BackupState {
     data object Working : BackupState
     data class Saved(val workouts: Int) : BackupState
     data class Exported(val workouts: Int) : BackupState
-    /** A backup was read and is waiting for the user to confirm replacing everything. */
-    data class ConfirmRestore(val contents: BackupContents) : BackupState
-    data class Restored(val workouts: Int) : BackupState
+    /** A backup was read and is waiting for the user to confirm replacing everything; [undo] when it's the copy kept from before the last restore. */
+    data class ConfirmRestore(val contents: BackupContents, val undo: Boolean = false) : BackupState
+    /** [keptCopy] when what was there before can be put back. */
+    data class Restored(val workouts: Int, val keptCopy: Boolean = false) : BackupState
     data class Failed(val message: String) : BackupState
 }
 
@@ -77,6 +81,7 @@ class DataViewModel @JvmOverloads constructor(
     private val settings = SettingsStore.get(application)
     private val importer = ImportRepository(db, settings)
     private val backups = BackupRepository(db)
+    private val restoreCopy = RestoreCopy(application)
 
     val library: StateFlow<Map<String, Exercise>> = db.exerciseDao().observeAll()
         .map { all -> all.associateBy { it.id } }
@@ -91,6 +96,10 @@ class DataViewModel @JvmOverloads constructor(
 
     private val _backup = MutableStateFlow<BackupState?>(null)
     val backupState: StateFlow<BackupState?> = _backup.asStateFlow()
+
+    private val _restoreCopyAt = MutableStateFlow(restoreCopy.savedAt())
+    /** When the last restore replaced something that can still be put back, or null. */
+    val restoreCopyAt: StateFlow<Long?> = _restoreCopyAt.asStateFlow()
 
     private suspend fun readText(uri: Uri, limit: Int, tooLargeMessage: String): String {
         val context = currentCoroutineContext()
@@ -229,11 +238,16 @@ class DataViewModel @JvmOverloads constructor(
         }
     }
 
-    fun openBackup(uri: Uri) {
+    fun openBackup(uri: Uri) = openForRestore(undo = false) { BackupJson.read(readText(uri, BACKUP_BYTE_LIMIT, BACKUP_TOO_LARGE)) }
+
+    /** Offers to put back what the last restore replaced. */
+    fun openRestoreCopy() = openForRestore(undo = true) { restoreCopy.read() }
+
+    private fun openForRestore(undo: Boolean, read: suspend () -> BackupContents) {
         _backup.value = BackupState.Working
         viewModelScope.launch {
             _backup.value = try {
-                BackupState.ConfirmRestore(withContext(Dispatchers.IO) { BackupJson.read(readText(uri, BACKUP_BYTE_LIMIT, BACKUP_TOO_LARGE)) })
+                BackupState.ConfirmRestore(withContext(Dispatchers.IO) { read() }, undo)
             } catch (e: FileTooLargeException) {
                 BackupState.Failed(e.message!!)
             } catch (e: BackupFormatException) {
@@ -251,11 +265,14 @@ class DataViewModel @JvmOverloads constructor(
         _backup.value = BackupState.Working
         viewModelScope.launch {
             _backup.value = try {
-                backups.restore(contents)
+                var kept = false
+                backups.restore(contents) { kept = keepRestoreCopy() }
                 settings.restoreBackupSettings(contents.defaultRestSeconds, contents.themeMode, contents.hevyImportZone)
                 AutoBackup.afterChange(getApplication())
-                BackupState.Restored(contents.workouts.size)
+                BackupState.Restored(contents.workouts.size, kept)
             } catch (e: WorkoutInProgressException) {
+                BackupState.Failed(e.message!!)
+            } catch (e: RestoreCopyException) {
                 BackupState.Failed(e.message!!)
             } catch (e: BackupFormatException) {
                 // Its message already says nothing was changed.
@@ -265,6 +282,21 @@ class DataViewModel @JvmOverloads constructor(
             } catch (e: Exception) {
                 BackupState.Failed("The restore failed and nothing was changed: ${e.message ?: e.javaClass.simpleName}")
             }
+        }
+    }
+
+    /** Keeps what the restore is about to replace; false when the app is still empty. */
+    private suspend fun keepRestoreCopy(): Boolean {
+        try {
+            val (contents, bytes) = backups.exportFile(settings, encodeBackup)
+            if (contents.isEmpty) return false
+            withContext(Dispatchers.IO) { restoreCopy.save(bytes) }
+            _restoreCopyAt.value = restoreCopy.savedAt()
+            return true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw RestoreCopyException(e)
         }
     }
 

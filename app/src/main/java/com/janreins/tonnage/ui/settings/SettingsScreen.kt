@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FolderOpen
@@ -62,6 +63,7 @@ class DataActions(
     val onExportCsv: (Uri) -> Unit,
     val onChooseAutoBackup: (Uri) -> Unit,
     val onTurnOffAutoBackup: () -> Unit,
+    val onUndoRestore: () -> Unit,
 )
 
 /** The automatic backup setting: [on] when a folder is chosen; [folderName] may be unreadable. */
@@ -75,6 +77,7 @@ fun SettingsScreen(
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
     lastBackupAt: Long?,
+    restoreCopyAt: Long?,
     backupState: BackupState?,
     autoBackup: AutoBackupInfo,
     onOpenBodyWeight: () -> Unit,
@@ -183,8 +186,18 @@ fun SettingsScreen(
                 modifier = Modifier.clickable { openFile.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
                 leadingContent = { Icon(Icons.Filled.Restore, contentDescription = null) },
                 headlineContent = { Text("Restore from a backup") },
-                supportingContent = { Text("Replaces everything in Tonnage with the backup's contents") },
+                supportingContent = { Text("Replaces everything in Tonnage with the backup's contents. What's here now is kept, so you can undo it.") },
             )
+            restoreCopyAt?.let { at ->
+                ListItem(
+                    modifier = Modifier.clickable(onClick = data.onUndoRestore),
+                    leadingContent = { Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null) },
+                    headlineContent = { Text("Undo the last restore") },
+                    supportingContent = {
+                        Text("Puts back what was in Tonnage before you restored on ${SimpleDateFormat("d MMM yyyy, HH:mm", LocalLocale.current.platformLocale).format(Date(at))}")
+                    },
+                )
+            }
             HorizontalDivider()
             SectionHeading("Credits")
             ListItem(
@@ -247,22 +260,27 @@ private fun BackupDialog(state: BackupState?, data: DataActions) {
         )
         is BackupState.Saved -> Info("Backup saved", "Saved ${count(state.workouts, "workout")}, plus your routines and custom exercises.", data)
         is BackupState.Exported -> Info("Spreadsheet saved", "Saved every set of ${count(state.workouts, "workout")}.", data)
-        is BackupState.Restored -> Info("Backup restored", "Restored ${count(state.workouts, "workout")}, plus routines and custom exercises.", data)
+        is BackupState.Restored -> Info(
+            "Backup restored",
+            "Restored ${count(state.workouts, "workout")}, plus routines and custom exercises." +
+                if (state.keptCopy) "\n\nWhat was here before is kept. To get it back, tap Undo the last restore." else "",
+            data,
+        )
         is BackupState.Failed -> Info("Something went wrong", state.message, data)
         is BackupState.ConfirmRestore -> {
             val c = state.contents
             val made = if (c.exportedAt > 0) SimpleDateFormat("d MMM yyyy, HH:mm", LocalLocale.current.platformLocale).format(Date(c.exportedAt)) else "an unknown date"
             AlertDialog(
                 onDismissRequest = data.onDismissBackup,
-                title = { Text("Restore this backup?") },
+                title = { Text(if (state.undo) "Undo the last restore?" else "Restore this backup?") },
                 text = {
                     Text(
-                        "Made $made: ${count(c.workouts.size, "workout")}, ${count(c.routines.size, "routine")} and " +
+                        (if (state.undo) "What was here on $made: " else "Made $made: ") + "${count(c.workouts.size, "workout")}, ${count(c.routines.size, "routine")} and " +
                             "${count(c.customExercises.size, "custom exercise")}.\n\n" +
-                            "Everything currently in Tonnage will be replaced. Back up first if you might want it.",
+                            "Everything currently in Tonnage will be replaced. It's kept on this phone until your next restore, so you can undo this.",
                     )
                 },
-                confirmButton = { TextButton(onClick = data.onConfirmRestore) { Text("Replace and restore") } },
+                confirmButton = { TextButton(onClick = data.onConfirmRestore) { Text(if (state.undo) "Put it back" else "Replace and restore") } },
                 dismissButton = { TextButton(onClick = data.onDismissBackup) { Text("Cancel") } },
             )
         }
