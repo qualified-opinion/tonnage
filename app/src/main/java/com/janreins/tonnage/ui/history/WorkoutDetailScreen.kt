@@ -55,6 +55,7 @@ import com.janreins.tonnage.domain.ExerciseBlock
 import com.janreins.tonnage.domain.Format
 import com.janreins.tonnage.domain.PersonalRecord
 import com.janreins.tonnage.domain.WorkoutStats
+import com.janreins.tonnage.ui.components.NoteField
 import com.janreins.tonnage.ui.theme.PrGold
 import com.janreins.tonnage.ui.workout.ExerciseCard
 import com.janreins.tonnage.ui.workout.RecordLine
@@ -150,6 +151,9 @@ private fun ViewContent(workout: ActiveWorkout, records: List<PersonalRecord>, m
                     "${Format.duration(summary.durationMs)} · ${summary.completedSets} sets · ${Format.volume(summary.volumeKg)}",
                     style = MaterialTheme.typography.bodyLarge,
                 )
+                if (workout.workout.notes.isNotBlank()) {
+                    Text(workout.workout.notes, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+                }
             }
         }
         if (records.isNotEmpty()) {
@@ -173,6 +177,13 @@ private fun ExerciseSummary(block: ExerciseBlock, recordSetIds: Set<Long>) {
     val labels = WorkoutStats.setLabels(block.sets)
     Column(Modifier.fillMaxWidth()) {
         Text(block.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+        if (block.workoutExercise.notes.isNotBlank()) {
+            Text(
+                block.workoutExercise.notes,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Spacer(Modifier.height(4.dp))
         block.sets.forEachIndexed { index, set ->
             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -209,6 +220,13 @@ private fun EditContent(workout: ActiveWorkout, viewModel: HistoryViewModel, onA
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             )
+            NoteField(
+                workout.workout.id,
+                workout.workout.notes,
+                "Note about this workout",
+                viewModel::setNotes,
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+            )
             Text(
                 "Changes save as you type. Blank sets are removed when you tap Done.",
                 style = MaterialTheme.typography.bodySmall,
@@ -227,6 +245,7 @@ private fun EditContent(workout: ActiveWorkout, viewModel: HistoryViewModel, onA
                 onMoveUp = if (index > 0) ({ viewModel.moveExercise(block, -1) }) else null,
                 onMoveDown = if (index < workout.blocks.lastIndex) ({ viewModel.moveExercise(block, 1) }) else null,
                 showCheck = false,
+                onNotesChange = { viewModel.setExerciseNotes(block, it) },
             )
         }
         item {
