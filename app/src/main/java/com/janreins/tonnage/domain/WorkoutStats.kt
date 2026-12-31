@@ -22,6 +22,7 @@ data class ExerciseBlock(
     val trackingType: TrackingType get() = exercise?.trackingType ?: TrackingType.WEIGHT_REPS
 
     fun isPlanned(set: WorkoutSet): Boolean {
+        if (set.id in hintFilledIds) return false
         val source = plannedSets.firstOrNull { it.position == set.position }
             ?: sets.filter { it.position < set.position }.maxByOrNull { it.position }
             ?: return false

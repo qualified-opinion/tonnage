@@ -80,8 +80,9 @@ class HistoryViewModel @JvmOverloads constructor(
     private suspend fun discardAbandonedPastWorkout() {
         val id = abandonedPastId ?: return
         val workout = db.workoutDao().getWorkout(id)
-        if (workout?.endedAt != null && db.workoutDao().getWorkoutExercises(id).isEmpty()) {
-            repository.discard(id)
+        if (workout?.endedAt != null) {
+            repository.tidyEdited(id)
+            if (db.workoutDao().getWorkoutExercises(id).isEmpty()) repository.discard(id)
         }
         if (prefs.getLong(KEY_NEW_PAST, -1L) == id) prefs.edit { remove(KEY_NEW_PAST) }
         if (newPastId == id) newPastId = null
@@ -143,6 +144,10 @@ class HistoryViewModel @JvmOverloads constructor(
     fun delete() {
         openJob?.cancel()
         val id = _openId.value ?: return
+        if (id == newPastId) {
+            newPastId = null
+            prefs.edit { remove(KEY_NEW_PAST) }
+        }
         _editing.value = false
         _openId.value = null
         viewModelScope.launch {

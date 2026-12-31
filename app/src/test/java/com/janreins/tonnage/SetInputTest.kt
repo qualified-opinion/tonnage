@@ -104,6 +104,8 @@ class SetInputTest {
         assertEquals("1:", SetInput.accept(Kind.DURATION, "1:3", "1:"))
         assertEquals("1:02:", SetInput.accept(Kind.DURATION, "1:02:0", "1:02:"))
         assertEquals(":", SetInput.accept(Kind.DURATION, "1", ":"))
+        assertNull(SetInput.accept(Kind.DURATION, "1:02:03", "1:02:03:"))
+        assertNull(SetInput.accept(Kind.DURATION, "1:30", "999999:"))
     }
 
     @Test

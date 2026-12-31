@@ -187,6 +187,8 @@ class HistoryViewModelTest {
         joinNewJobs { model.logPast() }
         val id = model.openId.value!!
         joinNewJobs { model.addExercises(listOf("bench")) }
+        val set = db.workoutDao().observeSetsForWorkout(id).first().single()
+        joinNewJobs { model.setReps(set, 8) }
         store.clear()
         dispatcher.scheduler.runCurrent()
         model = HistoryViewModel(app, db)
@@ -195,6 +197,28 @@ class HistoryViewModelTest {
         assertEquals(id, db.workoutDao().getWorkout(id)!!.id)
         assertEquals(listOf("bench"), db.workoutDao().getWorkoutExercises(id).map { it.exerciseId })
         assertTrue(workouts.observeHistory().first().any { it.id == id })
+    }
+
+    @Test fun aPastWorkoutWithOnlyABlankExerciseIsRemovedAfterProcessDeath() = runTest {
+        startWorkout()
+        joinNewJobs { model.logPast() }
+        val id = model.openId.value!!
+        joinNewJobs { model.addExercises(listOf("bench")) }
+        store.clear()
+        dispatcher.scheduler.runCurrent()
+        model = HistoryViewModel(app, db)
+        store.put("history", model)
+        model.awaitStartup()
+        assertNull(db.workoutDao().getWorkout(id))
+        assertTrue(workouts.observeHistory().first().none { it.id == id })
+    }
+
+    @Test fun deletingAPastWorkoutClearsTheSavedNewPastId() = runTest {
+        joinNewJobs { model.logPast() }
+        val prefs = app.getSharedPreferences(HistoryViewModel.PREFS, android.content.Context.MODE_PRIVATE)
+        joinNewJobs { model.delete() }
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(-1L, prefs.getLong(HistoryViewModel.KEY_NEW_PAST, -1L))
     }
 
     @Test fun anOlderWorkoutEmptiedInEditModeIsStillThere() = runTest {

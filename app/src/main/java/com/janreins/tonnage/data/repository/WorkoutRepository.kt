@@ -168,7 +168,10 @@ class WorkoutRepository(
         }
     }
 
-    suspend fun removeExercise(workoutExerciseId: Long) = write { workoutDao.deleteWorkoutExercise(workoutExerciseId) }
+    suspend fun removeExercise(workoutExerciseId: Long) = write {
+        hintFills.remove(workoutDao.getSets(workoutExerciseId).map { it.id })
+        workoutDao.deleteWorkoutExercise(workoutExerciseId)
+    }
 
     suspend fun moveExercise(workoutId: Long, workoutExerciseId: Long, direction: Int) = write {
         workoutDao.moveExercise(workoutId, workoutExerciseId, direction)
@@ -195,7 +198,10 @@ class WorkoutRepository(
         )
     }
 
-    suspend fun deleteSet(setId: Long) = write { workoutDao.deleteSet(setId) }
+    suspend fun deleteSet(setId: Long) = write {
+        hintFills.remove(listOf(setId))
+        workoutDao.deleteSet(setId)
+    }
     suspend fun setType(setId: Long, type: SetType) = write { workoutDao.updateType(setId, type) }
     suspend fun setWeight(setId: Long, kg: Double?) = write { workoutDao.updateWeight(setId, kg) }
     suspend fun setReps(setId: Long, reps: Int?) = write { workoutDao.updateReps(setId, reps) }

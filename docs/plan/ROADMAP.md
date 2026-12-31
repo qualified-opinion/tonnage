@@ -39,6 +39,8 @@ A private, offline strength logger for Android (a Hevy replacement with no socia
 
 Batches 5 and 6 and the optional items were split into issues #26 to #37 (tracking issue #25) after the 2026-10-18 review. All twelve merged and shipped in 1.6.0.
 
+| Batch | Branch | Scope | Status |
+|---|---|---|---|
 | A. Logging and backup bugs | `fix/logging-and-backup-bugs` | Hevy mapping orphans, time backspace, hint tick-and-save, empty past workout after process death, thread-safe formatting, safer auto-backup replace | PR open |
 | C | (separate batch) | Approved alongside Batch A; not this PR | Not this PR |
 

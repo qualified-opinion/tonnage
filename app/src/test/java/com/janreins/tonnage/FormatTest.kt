@@ -5,6 +5,7 @@ import com.janreins.tonnage.data.model.WorkoutSet
 import com.janreins.tonnage.domain.Format
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FormatTest {
@@ -89,9 +90,11 @@ class FormatTest {
                 try {
                     repeat(500) { i ->
                         val value = 60.0 + (i % 7) * 0.5 + n
-                        Format.number(value)
-                        Format.volume(1_234.0 + i)
-                        Format.count(1_000 + i)
+                        assertEquals(Format.number(value), Format.number(value))
+                        assertEquals("${"%,d".format(java.util.Locale.US, (1_234.0 + i).toInt())} kg", Format.volume(1_234.0 + i))
+                        assertEquals("%,d".format(java.util.Locale.US, 1_000 + i), Format.count(1_000 + i))
+                        // The formatted weight itself, not only that the call returned.
+                        assertTrue(Format.number(value).matches(Regex("""\d+(\.\d+)?""")))
                     }
                 } catch (t: Throwable) {
                     errors += t

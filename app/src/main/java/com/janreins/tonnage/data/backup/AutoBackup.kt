@@ -141,10 +141,11 @@ object AutoBackup {
             runCatching { folder.delete(temp) }
             throw e
         }
-        // Keep the day's good copy until the new file is in place. Deleting first would
-        // lose the backup if the rename then failed.
-        if (folder.rename(temp, name)) return
-        if (name in folder.names()) {
+        // Rename onto the day's name only when that name is free. Some providers do not
+        // overwrite: they keep the old file and save the new one as "name (1)".
+        if (name !in folder.names()) {
+            if (folder.rename(temp, name)) return
+        } else {
             val bak = "$name.bak"
             if (bak in folder.names()) folder.delete(bak)
             if (folder.rename(name, bak)) {
@@ -240,7 +241,12 @@ private class DocumentTreeFolder(private val resolver: ContentResolver, private 
 
     override fun rename(from: String, to: String): Boolean {
         val uri = uriOf(from) ?: return false
-        return runCatching { DocumentsContract.renameDocument(resolver, uri, to) }.getOrNull() != null &&
-            to in names()
+        val renamed = runCatching { DocumentsContract.renameDocument(resolver, uri, to) }.getOrNull() ?: return false
+        val display = runCatching {
+            resolver.query(renamed, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use {
+                if (it.moveToFirst()) it.getString(0) else null
+            }
+        }.getOrNull()
+        return display == to
     }
 }

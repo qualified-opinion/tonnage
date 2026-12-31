@@ -51,9 +51,14 @@ object SetInput {
                 // Lone ":" is a partial edit too.
             } else {
                 val parts = body.split(':')
-                if (parts.size > 3 || parts.any { it.isEmpty() }) return null
+                val maxParts = if (partial) 2 else 3
+                if (parts.size > maxParts || parts.any { it.isEmpty() }) return null
                 if (parts.size > 1 && parts.drop(1).any { it.length > 2 || it.toInt() > 59 }) return null
-                if (Format.parseDuration(body) == null) return null
+                val seconds = Format.parseDuration(body) ?: return null
+                if (seconds > MAX_DURATION_SECONDS) {
+                    val before = Format.parseDuration(current)
+                    if (before == null || seconds > before) return null
+                }
             }
         }
         if (text.count { it == '.' || it == ',' } > 1) return null

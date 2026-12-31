@@ -2,6 +2,7 @@ package com.janreins.tonnage.data.repository
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 
 /**
  * Remembers which sets a progression hint filled. Without this, later sets look like copies of
@@ -21,7 +22,7 @@ class HintFillStore(private val prefs: SharedPreferences? = null) {
             if (prefs != null) {
                 val next = ids().map { it.toString() }.toMutableSet()
                 ids.forEach { next += it.toString() }
-                prefs.edit().putStringSet(KEY, next).commit()
+                prefs.edit(commit = true) { putStringSet(KEY, next) }
             } else {
                 memory += ids
             }
@@ -34,7 +35,7 @@ class HintFillStore(private val prefs: SharedPreferences? = null) {
             if (prefs != null) {
                 val next = ids().map { it.toString() }.toMutableSet()
                 ids.forEach { next -= it.toString() }
-                prefs.edit().putStringSet(KEY, next).commit()
+                prefs.edit(commit = true) { putStringSet(KEY, next) }
             } else {
                 memory -= ids.toSet()
             }
