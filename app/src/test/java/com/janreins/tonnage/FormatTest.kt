@@ -82,6 +82,31 @@ class FormatTest {
     }
 
     @Test
+    fun formattingIsSafeFromMainAndBackgroundThreads() {
+        val errors = java.util.concurrent.CopyOnWriteArrayList<Throwable>()
+        val threads = (1..8).map { n ->
+            Thread {
+                try {
+                    repeat(500) { i ->
+                        val value = 60.0 + (i % 7) * 0.5 + n
+                        Format.number(value)
+                        Format.volume(1_234.0 + i)
+                        Format.count(1_000 + i)
+                    }
+                } catch (t: Throwable) {
+                    errors += t
+                }
+            }
+        }
+        threads.forEach { it.start() }
+        threads.forEach { it.join() }
+        assertEquals(emptyList<Throwable>(), errors.toList())
+        assertEquals("62.5", Format.number(62.5))
+        assertEquals("1,500 kg", Format.volume(1500.4))
+        assertEquals("1,500", Format.count(1500))
+    }
+
+    @Test
     fun compactSetsForThePreviousColumn() {
         fun set(kg: Double? = null, reps: Int? = null, km: Double? = null, sec: Int? = null) =
             WorkoutSet(workoutExerciseId = 1, position = 0, weightKg = kg, reps = reps, distanceKm = km, durationSec = sec)

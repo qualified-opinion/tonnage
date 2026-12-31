@@ -525,6 +525,41 @@ class WorkoutRepositoryTest {
     }
 
     @Test
+    fun hintThenTickThemAndSaveKeepsAllThreeSets() = runTest {
+        val last = workouts.startEmpty()
+        workouts.addExercises(last, listOf("bench"), 90)
+        val lastSet = active().blocks.single().sets.single()
+        workouts.setWeight(lastSet.id, 60.0)
+        workouts.setReps(lastSet.id, 8)
+        workouts.setCompleted(lastSet.id, true)
+        workouts.finish(last)
+
+        val id = workouts.startEmpty()
+        workouts.addExercises(id, listOf("bench"), 90)
+        val exerciseId = active().blocks.single().workoutExercise.id
+        repeat(2) { workouts.addSet(exerciseId) }
+        assertEquals(3, active().blocks.single().sets.size)
+
+        val filled = workouts.fillHint(active().blocks.single(), ProgressionHint("try", 62.5, 8))
+        assertEquals(3, filled)
+        val block = active().blocks.single()
+        assertTrue(block.sets.all { block.isEntered(it) })
+        assertEquals(3, workouts.completeFilled(active().blocks, enteredOnly = true))
+        workouts.finish(id)
+        assertEquals(3, workouts.observeHistory().first().first { it.id == id }.setCount)
+        assertEquals(listOf(62.5, 62.5, 62.5), workouts.observeWorkout(id).first()!!.blocks.single().sets.map { it.weightKg })
+    }
+
+    @Test
+    fun anUntouchedRoutinePlanIsStillNotLogged() = runTest {
+        val id = startPlannedWorkout()
+        assertEquals(0, workouts.completeFilled(active().blocks, enteredOnly = true))
+        workouts.finish(id)
+        assertNull(db.workoutDao().getWorkout(id))
+        assertTrue(workouts.observeHistory().first().isEmpty())
+    }
+
+    @Test
     fun movingAWorkoutKeepsItsLengthAndSetTimesInStep() = runTest {
         val start = now
         val id = workouts.startEmpty()

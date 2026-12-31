@@ -44,10 +44,17 @@ object SetInput {
         if (kind == Kind.DURATION && filtered.length > MAX_LENGTH) return null
         val text = filtered.take(MAX_LENGTH)
         if (kind == Kind.DURATION && input.isNotEmpty()) {
-            val parts = text.split(':')
-            if (parts.size > 3 || parts.any { it.isEmpty() }) return null
-            if (parts.size > 1 && parts.drop(1).any { it.length > 2 || it.toInt() > 59 }) return null
-            if (Format.parseDuration(text) == null) return null
+            // A trailing colon is a partial edit ("1:30" → "1:"), so backspace can clear the cell.
+            val partial = text.endsWith(':')
+            val body = if (partial) text.dropLast(1) else text
+            if (partial && body.isEmpty()) {
+                // Lone ":" is a partial edit too.
+            } else {
+                val parts = body.split(':')
+                if (parts.size > 3 || parts.any { it.isEmpty() }) return null
+                if (parts.size > 1 && parts.drop(1).any { it.length > 2 || it.toInt() > 59 }) return null
+                if (Format.parseDuration(body) == null) return null
+            }
         }
         if (text.count { it == '.' || it == ',' } > 1) return null
         // Plain digits for a time fill h:mm:ss from the right, so a seventh digit has nowhere to go.

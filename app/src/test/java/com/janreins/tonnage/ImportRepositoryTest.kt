@@ -384,4 +384,36 @@ class ImportRepositoryTest {
         }
     }
 
+    @Test
+    fun deletingAnImportedCustomExerciseLeavesABackupThatStillRestores() = runTest {
+        val csv = "title,start_time,exercise_title,weight_kg,reps\nPush,2026-08-01 10:00,Landmine Press,20,8"
+        val plan = importer.prepare(csv)
+        importer.import(plan, plan.matches.associate { it.hevyName to ExerciseChoice.Custom }, 90)
+        val custom = db.importDao().customExercises().single { it.name == "Landmine Press" }
+        assertTrue(db.importDao().mappings().any { it.exerciseId == custom.id })
+
+        db.importDao().finishedWorkouts().forEach { workouts.discard(it.id) }
+        assertTrue(ExerciseRepository(db).deleteCustom(custom.id))
+        assertTrue(db.importDao().mappings().none { it.exerciseId == custom.id })
+
+        val exported = BackupRepository(db, now = { 10L }).export(90)
+        assertTrue(exported.hevyMappings.none { it.exerciseId == custom.id })
+        val fresh = Room.inMemoryDatabaseBuilder(
+            ApplicationProvider.getApplicationContext(),
+            AppDatabase::class.java,
+        ).allowMainThreadQueries().build()
+        try {
+            fresh.exerciseDao().insertAll(
+                ExerciseSeed.parse(
+                    ApplicationProvider.getApplicationContext<android.content.Context>()
+                        .assets.open(ExerciseSeed.ASSET_NAME).bufferedReader().use { it.readText() },
+                ),
+            )
+            BackupRepository(fresh).restore(exported)
+            assertTrue(fresh.importDao().mappings().none { it.exerciseId == custom.id })
+        } finally {
+            fresh.close()
+        }
+    }
+
 }

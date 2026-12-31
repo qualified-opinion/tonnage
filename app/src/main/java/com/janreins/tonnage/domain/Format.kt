@@ -10,17 +10,17 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 object Format {
-    private val symbols = DecimalFormatSymbols(Locale.US)
-    private val decimal = DecimalFormat("0.##", symbols)
-    private val grouped = DecimalFormat("#,##0", symbols)
+    // DecimalFormat is not thread-safe; keep one instance per thread.
+    private val decimal = ThreadLocal.withInitial { DecimalFormat("0.##", DecimalFormatSymbols(Locale.US)) }
+    private val grouped = ThreadLocal.withInitial { DecimalFormat("#,##0", DecimalFormatSymbols(Locale.US)) }
 
     /** 60.0 -> "60", 62.5 -> "62.5", null -> "". */
-    fun number(value: Double?): String = value?.let { decimal.format(it) } ?: ""
+    fun number(value: Double?): String = value?.let { decimal.get()!!.format(it) } ?: ""
 
-    fun volume(kg: Double): String = "${grouped.format(kg)} kg"
+    fun volume(kg: Double): String = "${grouped.get()!!.format(kg)} kg"
 
     /** 1500 -> "1,500". */
-    fun count(n: Int): String = grouped.format(n)
+    fun count(n: Int): String = grouped.get()!!.format(n)
 
     /** Accepts "62.5" or "62,5"; blank or invalid gives null. */
     fun parseDecimal(text: String): Double? =

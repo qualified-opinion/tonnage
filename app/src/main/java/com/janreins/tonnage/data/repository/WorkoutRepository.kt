@@ -39,6 +39,7 @@ class WorkoutRepository(
     private val workoutDao: WorkoutDao,
     private val exerciseDao: ExerciseDao,
     private val now: () -> Long = System::currentTimeMillis,
+    private val hintFills: HintFillStore = HintFillStore(),
 ) {
     // Edits arrive one keystroke at a time; a fair lock keeps them in the order they were typed.
     private val writeLock = Mutex()
@@ -69,7 +70,13 @@ class WorkoutRepository(
                 ActiveWorkout(
                     workout = workout,
                     blocks = workoutExercises.map { we ->
-                        ExerciseBlock(we, exercises[we.exerciseId], setsByExercise[we.id].orEmpty(), plans.filter { it.workoutExerciseId == we.id })
+                        ExerciseBlock(
+                            we,
+                            exercises[we.exerciseId],
+                            setsByExercise[we.id].orEmpty(),
+                            plans.filter { it.workoutExerciseId == we.id },
+                            hintFills.ids(),
+                        )
                     },
                 )
             }
@@ -205,8 +212,9 @@ class WorkoutRepository(
      * hint's numbers. Ticked sets, warm-ups and typed values are left alone. Returns how many changed.
      */
     suspend fun fillHint(block: ExerciseBlock, hint: ProgressionHint): Int = write {
-        val current = block.copy(sets = workoutDao.getSets(block.workoutExercise.id))
+        val current = block.copy(sets = workoutDao.getSets(block.workoutExercise.id), hintFilledIds = hintFills.ids())
         val filled = Progression.fillTargets(current).map { Progression.applied(it, hint) }
+        hintFills.add(filled.map { it.id })
         workoutDao.updateAllValues(filled)
         filled.size
     }
@@ -238,7 +246,7 @@ class WorkoutRepository(
     suspend fun completeFilled(blocks: List<ExerciseBlock>, enteredOnly: Boolean = false): Int = write {
         var ticked = 0
         blocks.forEach { block ->
-            val current = block.copy(sets = workoutDao.getSets(block.workoutExercise.id))
+            val current = block.copy(sets = workoutDao.getSets(block.workoutExercise.id), hintFilledIds = hintFills.ids())
             current.sets
                 .filter { !it.completed && SetInput.isFilled(it, block.trackingType) && (!enteredOnly || current.isEntered(it)) }
                 .forEach {
@@ -263,7 +271,10 @@ class WorkoutRepository(
         return WorkoutStats.detectRecords(active.blocks, history)
     }
 
-    suspend fun finish(workoutId: Long) = write { workoutDao.finishWorkout(workoutId, now()) }
+    suspend fun finish(workoutId: Long) = write {
+        hintFills.remove(setIdsOf(workoutId))
+        workoutDao.finishWorkout(workoutId, now())
+    }
 
     /** An empty workout that's already finished, for one done without the phone; it ends now. */
     suspend fun logPast(): Long = write {
@@ -278,7 +289,13 @@ class WorkoutRepository(
     suspend fun setLength(workoutId: Long, lengthMs: Long) = write { workoutDao.setFinishedLength(workoutId, lengthMs) }
 
     /** Deletes a workout, active or finished, with everything in it. */
-    suspend fun discard(workoutId: Long) = write { workoutDao.deleteWorkout(workoutId) }
+    suspend fun discard(workoutId: Long) = write {
+        hintFills.remove(setIdsOf(workoutId))
+        workoutDao.deleteWorkout(workoutId)
+    }
+
+    private suspend fun setIdsOf(workoutId: Long): List<Long> =
+        workoutDao.getWorkoutExercises(workoutId).flatMap { workoutDao.getSets(it.id).map { set -> set.id } }
 
     /** Ends editing a finished workout: blank sets and empty exercises are dropped. */
     suspend fun tidyEdited(workoutId: Long) = write { workoutDao.tidyEdited(workoutId) }

@@ -36,4 +36,8 @@ interface ExerciseDao {
         """,
     )
     suspend fun deleteCustom(id: String): Int
+
+    /** Drops remembered Hevy matches that pointed at [exerciseId], so a deleted exercise leaves no orphan mapping. */
+    @Query("DELETE FROM hevy_mappings WHERE exerciseId = :exerciseId")
+    suspend fun deleteMappingsFor(exerciseId: String)
 }

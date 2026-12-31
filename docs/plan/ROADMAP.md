@@ -2,9 +2,9 @@
 
 This file is the single place to learn what is done, what is next, and how work on Tonnage is run. Any agent or person can take over from here, including the owner working alone with Claude Code or Codex, one PR at a time. Keep it current: every batch PR updates the status table below.
 
-**Last updated:** 2026-10-26. The review plan (#26 to #37, tracked in #25) is finished and shipped in 1.6.0. The owner agreed the next plan: feature roadmap 2, below.
+**Last updated:** 2026-12-31. The review plan (#26 to #37, tracked in #25) is finished and shipped in 1.6.0. Feature roadmap 2 (#58 to #64, tracked in #65) is built and shipped through 1.12.0. Current work is Batch A (logging and backup bugs).
 
-**The work queue is on GitHub.** Tracking issue [#65](https://github.com/qualified-opinion/tonnage/issues/65) lists the PRs in order. Each issue (#58 to #64) is self-contained: pick one, read it fully, open one PR that says `Closes #<n>`. The earlier plan's issues and the batch packs stay for history.
+**The work queue is on GitHub.** Tracking issue [#65](https://github.com/qualified-opinion/tonnage/issues/65) listed feature roadmap 2. That work is done. The earlier plan's issues and the batch packs stay for history.
 
 ## What Tonnage is
 A private, offline strength logger for Android (a Hevy replacement with no social features), built with Kotlin, Compose, Material 3 and Room. Weights are stored in kg, and the owner uses kg. There is no `INTERNET` permission, no analytics and no cloud sync, and none of that changes. Architecture, the database, build and release are in `HANDOVER.md`; the rules are in `AGENTS.md`. Read both first.
@@ -21,6 +21,12 @@ A private, offline strength logger for Android (a Hevy replacement with no socia
 | 1.4.1 | 2026-10-17 | Plank and other time cells take plain digits from the number pad (N03, PR #17) |
 | 1.5.0 | 2026-10-17 | Batch 3 (logging data safety, PR #18) and batch 4 (backup and schema safety, PR #19) |
 | 1.6.0 | 2026-10-21 | The whole review plan, #26 to #37 (PRs #40 to #52): routine targets kept out of logged sets, safer set input, consistent records, fast typing with large history, Progress refresh at midnight, TalkBack labels, a rest timer that never ends silently and survives the app being closed, routine drafts that survive, theme and Hevy zone in backups, trimmed release build |
+| 1.7.0 | 2026-10-26 | Feature roadmap 2 batches: progression hints, history table, automatic backup, CSV export, body weight, Android 37 (PRs #67 to #69) |
+| 1.8.0 | 2026-11-08 | Pre-1.8.0 fixes: body weight date, backups after every change, weekly backups, backup warning (PR #78) |
+| 1.9.0 | 2026-11-09 | UI refresh: workout cards, recent exercises, finish screen, History by month (PR #79) |
+| 1.10.0 | 2026-11-14 | Popular exercises first in the exercise list and pickers (PR #81) |
+| 1.11.0 | 2026-12-24 | Premade routines to browse and copy (PR #82) |
+| 1.12.0 | 2026-12-24 | Added weight on pull-ups, dips and other bodyweight exercises (PR #87) |
 
 ## Where the work stands
 
@@ -33,21 +39,22 @@ A private, offline strength logger for Android (a Hevy replacement with no socia
 
 Batches 5 and 6 and the optional items were split into issues #26 to #37 (tracking issue #25) after the 2026-10-18 review. All twelve merged and shipped in 1.6.0.
 
+| A. Logging and backup bugs | `fix/logging-and-backup-bugs` | Hevy mapping orphans, time backspace, hint tick-and-save, empty past workout after process death, thread-safe formatting, safer auto-backup replace | PR open |
+| C | (separate batch) | Approved alongside Batch A; not this PR | Not this PR |
+
 ## Feature roadmap 2 (agreed 2026-10-26)
 
-The owner picked these from the phase 7 extras and later ideas, in this order. One PR per issue; the tracking issue #65 is the live status.
+The owner picked these from the phase 7 extras and later ideas, in this order. One PR per issue; the tracking issue #65 was the live status. All seven are built.
 
 | PR | Issue | What | Size | Must follow | Status |
 |---|---|---|---|---|---|
-| 1 | #58 | Progression hints: "Last: 60 × 8, 8, 8 · try 62.5 × 8", tap to fill | M | none | Not started |
-| 2 | #59 | Exercise history table with a "no new best in N sessions" marker | S | none | Not started |
-| 3 | #60 | Automatic backup to a chosen folder after each finished workout (keeps 7 days) | M | none | Not started |
-| 4 | #61 | Export workout history as a CSV spreadsheet | S | #60 | Not started |
-| 5 | #62 | Body weight, part 1: `body_weights` table, Room version 5, backup schema version 2 | M, high risk | #60 | Not started |
-| 6 | #63 | Body weight, part 2: entry screen under More and a chart on Progress | M | #62 | Not started |
-| 7 | #64 | Housekeeping: compile against Android 37 so the Compose update (#56) can go in | S | none | Not started |
-
-Do them in this order unless the owner says otherwise. Suggested releases: 1.7.0 after #58 and #59, then 1.8.0 after #60 to #63. #62 changes the database, so phone-check its release before anything ships on top of it. Dependabot: #53, #54, #55 and #57 are green; #56 waits for #64.
+| 1 | #58 | Progression hints: "Last: 60 × 8, 8, 8 · try 62.5 × 8", tap to fill | M | none | Built (PR #67) |
+| 2 | #59 | Exercise history table with a "no new best in N sessions" marker | S | none | Built (PR #67) |
+| 3 | #60 | Automatic backup to a chosen folder after each finished workout (keeps 7 days) | M | none | Built (PR #67) |
+| 4 | #61 | Export workout history as a CSV spreadsheet | S | #60 | Built (PR #67) |
+| 5 | #62 | Body weight, part 1: `body_weights` table, Room version 5, backup schema version 2 | M, high risk | #60 | Built (PR #68) |
+| 6 | #63 | Body weight, part 2: entry screen under More and a chart on Progress | M | #62 | Built (PR #68) |
+| 7 | #64 | Housekeeping: compile against Android 37 so the Compose update (#56) can go in | S | none | Built (PR #69), released in 1.7.0 |
 
 ## Item index
 Item ids T01 to T18 come from `reviews/codex-review.md`, which reproduced most of them with test probes. The fresh review `reviews/kiln-review-2.md` (on `main` at `7721bc7`) confirmed that every open T item is still real and added the N items below. The older product review `reviews/kiln-review.md` has the logging-friction findings. Line numbers in all three reviews have moved.

@@ -238,12 +238,11 @@ class BackupTest {
     }
 
     @Test
-    fun danglingWorkoutRoutineAndMappingReferencesAreRejectedBeforeDeletes() = runTest {
+    fun danglingWorkoutAndRoutineReferencesAreRejectedBeforeDeletes() = runTest {
         forbidDeletes()
         val text = BackupJson.write(backupOf(db))
         listOf<(JSONObject) -> JSONObject>(
             { it.firstWorkout().firstExercise() }, { it.firstRoutine().firstExercise() },
-            { it.getJSONArray("hevyMappings").getJSONObject(0) },
         ).forEach { reference ->
             // custom-1 already exists locally, but is absent from the incoming backup.
             assertRejectedWithoutChanges(JSONObject(text).apply {
@@ -252,6 +251,27 @@ class BackupTest {
             }.toString())
             assertRejectedWithoutChanges(JSONObject(text).apply { reference(this).put("exerciseId", "missing") }.toString())
         }
+    }
+
+    @Test
+    fun aBackupThatAlreadyHasALeftoverHevyMappingStillRestores() = runTest {
+        val text = JSONObject(BackupJson.write(backupOf(db))).apply {
+            getJSONArray("hevyMappings").put(JSONObject().put("hevyName", "gone lift").put("exerciseId", "custom-missing"))
+        }.toString()
+        val fresh = newDatabase()
+        fresh.exerciseDao().insertAll(listOf(bench))
+        BackupRepository(fresh).restore(BackupJson.read(text))
+        assertEquals(listOf("landmine press"), fresh.importDao().mappings().map { it.hevyName })
+        assertEquals("Landmine Press", fresh.exerciseDao().observeById("custom-1").first()?.name)
+    }
+
+    @Test
+    fun aWorkoutThatUsesAMissingExerciseIsStillRejected() = runTest {
+        forbidDeletes()
+        val damaged = JSONObject(BackupJson.write(backupOf(db))).apply {
+            firstWorkout().firstExercise().put("exerciseId", "missing")
+        }
+        assertRejectedWithoutChanges(damaged.toString())
     }
 
     @Test

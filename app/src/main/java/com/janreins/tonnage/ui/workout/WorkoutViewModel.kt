@@ -10,6 +10,7 @@ import com.janreins.tonnage.data.model.Workout
 import com.janreins.tonnage.data.model.WorkoutSet
 import com.janreins.tonnage.data.repository.ActiveWorkout
 import com.janreins.tonnage.data.repository.RoutineRepository
+import com.janreins.tonnage.data.repository.HintFillStore
 import com.janreins.tonnage.data.repository.WorkoutRepository
 import com.janreins.tonnage.data.settings.SettingsStore
 import com.janreins.tonnage.domain.Achievement
@@ -73,7 +74,7 @@ class WorkoutViewModel @JvmOverloads constructor(
 ) : AndroidViewModel(application) {
     private val _notificationsAvailable = MutableStateFlow(WorkoutNotifications.restAlertsEnabled(application))
     val notificationsAvailable = _notificationsAvailable.asStateFlow()
-    private val repository = WorkoutRepository(db.workoutDao(), db.exerciseDao())
+    private val repository = WorkoutRepository(db.workoutDao(), db.exerciseDao(), hintFills = HintFillStore.persistent(application))
     private val routines = RoutineRepository(db.routineDao(), db.exerciseDao())
     private val settings = SettingsStore.get(application)
 

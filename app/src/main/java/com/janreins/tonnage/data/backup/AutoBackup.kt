@@ -141,11 +141,22 @@ object AutoBackup {
             runCatching { folder.delete(temp) }
             throw e
         }
-        if (name in folder.names()) folder.delete(name)
-        if (!folder.rename(temp, name)) {
-            folder.overwrite(name, bytes)
-            runCatching { folder.delete(temp) }
+        // Keep the day's good copy until the new file is in place. Deleting first would
+        // lose the backup if the rename then failed.
+        if (folder.rename(temp, name)) return
+        if (name in folder.names()) {
+            val bak = "$name.bak"
+            if (bak in folder.names()) folder.delete(bak)
+            if (folder.rename(name, bak)) {
+                if (folder.rename(temp, name)) {
+                    runCatching { folder.delete(bak) }
+                    return
+                }
+                runCatching { folder.rename(bak, name) }
+            }
         }
+        folder.overwrite(name, bytes)
+        runCatching { folder.delete(temp) }
     }
 
     /** Remembers the picked folder across restarts, releasing the previous one. */
