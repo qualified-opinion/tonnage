@@ -312,6 +312,7 @@ abstract class WorkoutDao {
         """
         SELECT w.id AS workoutId, w.startedAt AS startedAt, we.exerciseId AS exerciseId,
                e.name AS exerciseName, e.trackingType AS trackingType, e.primaryMuscles AS primaryMuscles,
+               e.secondaryMuscles AS secondaryMuscles,
                ws.weightKg AS weightKg, ws.reps AS reps, ws.distanceKm AS distanceKm, ws.durationSec AS durationSec
         FROM workout_sets ws
         INNER JOIN workout_exercises we ON ws.workoutExerciseId = we.id

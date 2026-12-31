@@ -256,6 +256,7 @@ private fun MusclesCard(overview: ProgressOverview, viewModel: ProgressViewModel
     val month = overview.month
     val muscles = if (byMonth) month.muscles else overview.muscles
     val setsByMuscle = muscles.associate { it.muscle to it.sets }
+    val secondaryMuscles = if (byMonth) month.secondaryMuscles else overview.secondaryMuscles
     val mapped = rememberBodyMapArt().muscles
     val unmapped = muscles.filter { it.muscle !in mapped }.sumOf { it.sets }
     Card(Modifier.fillMaxWidth()) {
@@ -320,13 +321,16 @@ private fun MusclesCard(overview: ProgressOverview, viewModel: ProgressViewModel
                 } else {
                     "Body map of sets per muscle: " + muscles.joinToString { "${muscleName(it.muscle)} ${setCount(it.sets)}" }
                 },
+                secondaryMuscles = secondaryMuscles,
                 modifier = Modifier.padding(vertical = 4.dp),
             )
             Text(
                 selected?.let { muscle ->
                     val name = muscleName(muscle)
                     val part = selectedPart?.takeUnless { it.equals(name, ignoreCase = true) }
-                    "${part?.let { "$it · " }.orEmpty()}$name: ${setCount(setsByMuscle[muscle] ?: 0)}"
+                    val sets = setsByMuscle[muscle] ?: 0
+                    val detail = if (sets == 0 && muscle in secondaryMuscles) "lightly worked" else setCount(sets)
+                    "${part?.let { "$it · " }.orEmpty()}$name: $detail"
                 } ?: "Tap a muscle to see its sets",
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.align(Alignment.CenterHorizontally),

@@ -51,6 +51,7 @@ private fun setCount(sets: Int): String = "$sets ${if (sets == 1) "set" else "se
 internal fun LiveMuscleMap(blocks: List<ExerciseBlock>, expanded: Boolean, onExpandedChange: (Boolean) -> Unit) {
     val muscles = remember(blocks) { WorkoutStats.muscleSets(blocks) }
     val setsByMuscle = remember(muscles) { muscles.associate { it.muscle to it.sets } }
+    val secondaryMuscles = remember(blocks) { WorkoutStats.secondaryMuscles(blocks) }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedPart by rememberSaveable { mutableStateOf<String?>(null) }
     val summary = if (muscles.isEmpty()) {
@@ -104,13 +105,16 @@ internal fun LiveMuscleMap(blocks: List<ExerciseBlock>, expanded: Boolean, onExp
                         "Body map of sets per muscle this workout: " + muscles.joinToString { "${muscleName(it.muscle)} ${setCount(it.sets)}" }
                     },
                     fullAt = LIVE_MAP_FULL_AT,
+                    secondaryMuscles = secondaryMuscles,
                     modifier = Modifier.widthIn(max = 300.dp),
                 )
                 Text(
                     selected?.let { muscle ->
                         val name = muscleName(muscle)
                         val part = selectedPart?.takeUnless { it.equals(name, ignoreCase = true) }
-                        "${part?.let { "$it · " }.orEmpty()}$name: ${setCount(setsByMuscle[muscle] ?: 0)}"
+                        val sets = setsByMuscle[muscle] ?: 0
+                        val detail = if (sets == 0 && muscle in secondaryMuscles) "lightly worked" else setCount(sets)
+                        "${part?.let { "$it · " }.orEmpty()}$name: $detail"
                     } ?: "Working sets, warm-ups left out. Darkest at $LIVE_MAP_FULL_AT sets.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

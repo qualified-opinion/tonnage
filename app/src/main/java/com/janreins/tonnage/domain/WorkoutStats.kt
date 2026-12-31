@@ -109,6 +109,16 @@ object WorkoutStats {
             .map { (muscle, counts) -> MuscleSets(muscle, counts.sum()) }
             .sortedWith(compareByDescending<MuscleSets> { it.sets }.thenBy { it.muscle })
 
+    /**
+     * Helper muscles of the same ticked working sets [muscleSets] counts. Used only to tint the
+     * body map; they do not add to the set counts.
+     */
+    fun secondaryMuscles(blocks: List<ExerciseBlock>): Set<String> =
+        blocks.flatMap { block ->
+            val counted = block.sets.any { it.completed && it.type != SetType.WARMUP && SetInput.isFilled(it, block.trackingType) }
+            if (counted) block.exercise?.secondaryMuscleList.orEmpty() else emptyList()
+        }.toSet()
+
     /** The records tracked for each way of logging an exercise. */
     fun recordKinds(type: TrackingType): List<PrKind> = when (type) {
         TrackingType.WEIGHT_REPS -> listOf(PrKind.HEAVIEST_WEIGHT, PrKind.BEST_ONE_REP_MAX)

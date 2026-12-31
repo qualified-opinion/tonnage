@@ -1,15 +1,27 @@
 package com.janreins.tonnage
 
+import androidx.compose.ui.graphics.Color
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.janreins.tonnage.data.model.ExerciseOptions
 import com.janreins.tonnage.ui.components.BodyMapArt
 import com.janreins.tonnage.ui.components.PathStep
+import com.janreins.tonnage.ui.components.SecondaryWorked
 import com.janreins.tonnage.ui.components.ShapeKind
+import com.janreins.tonnage.ui.components.bodyMapColor
+import com.janreins.tonnage.ui.components.bodyMapDescription
+import com.janreins.tonnage.ui.components.bodyMapMuscleColor
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 import java.io.File
+import kotlin.math.abs
 
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35])
 class BodyMapTest {
 
     private val art by lazy {
@@ -100,5 +112,72 @@ class BodyMapTest {
         assertEquals(1f, BodyMapArt.shade(10, 10), 0.0001f)
         assertEquals(1f, BodyMapArt.shade(14, 10), 0.0001f)
         assertTrue(BodyMapArt.shade(3, 10) in 0.01f..BodyMapArt.shade(6, 10))
+    }
+
+    @Test
+    fun benchPressOnlyWorkoutShadesChestFullAndHelpersFaint() {
+        val setsByMuscle = mapOf("chest" to 3)
+        val secondary = setOf("shoulders", "triceps")
+        val most = 3
+
+        assertEquals(bodyMapColor(1f), bodyMapMuscleColor(setsByMuscle.getValue("chest"), most, secondary = false))
+        assertEquals(SecondaryWorked, bodyMapMuscleColor(0, most, secondary = true))
+        assertEquals(bodyMapColor(0f), bodyMapMuscleColor(0, most, secondary = false))
+        listOf("shoulders", "triceps").forEach { muscle ->
+            assertEquals(SecondaryWorked, bodyMapMuscleColor(setsByMuscle[muscle] ?: 0, most, muscle in secondary))
+        }
+        listOf("quadriceps", "abdominals", "lats", "biceps").forEach { muscle ->
+            assertEquals(bodyMapColor(0f), bodyMapMuscleColor(setsByMuscle[muscle] ?: 0, most, muscle in secondary))
+        }
+    }
+
+    @Test
+    fun aMuscleThatIsBothMainAndHelperKeepsMainShading() {
+        val most = 4
+        val primary = bodyMapMuscleColor(sets = 2, most = most, secondary = false)
+        val both = bodyMapMuscleColor(sets = 2, most = most, secondary = true)
+        assertEquals(primary, both)
+        assertEquals(bodyMapColor(BodyMapArt.shade(2, most)), both)
+        assertNotEquals(SecondaryWorked, both)
+    }
+
+    @Test
+    fun faintHelperTintIsVisibleAgainstUnworkedGreyAndMainShading() {
+        val idle = bodyMapColor(0f)
+        val lightMain = bodyMapColor(0.01f)
+        assertNotEquals(idle, SecondaryWorked)
+        assertNotEquals(lightMain, SecondaryWorked)
+        assertTrue(channelDelta(idle, SecondaryWorked) >= 24)
+        assertTrue(channelDelta(lightMain, SecondaryWorked) >= 16)
+        // Same anatomy palette is used in both themes, so this contrast holds on light and dark.
+        assertTrue(luminance(SecondaryWorked) > luminance(idle))
+        assertTrue(luminance(lightMain) > luminance(SecondaryWorked) - 0.08f)
+    }
+
+    @Test
+    fun talkBackNamesLightlyWorkedHelperMuscles() {
+        val spoken = bodyMapDescription(
+            "Body map of sets per muscle this workout: Chest 3 sets",
+            mapOf("chest" to 3),
+            setOf("triceps", "shoulders"),
+        )
+        assertEquals(
+            "Body map of sets per muscle this workout: Chest 3 sets. Lightly worked: Shoulders, Triceps",
+            spoken,
+        )
+        assertEquals(
+            "Body map of sets per muscle: Chest 2 sets",
+            bodyMapDescription("Body map of sets per muscle: Chest 2 sets", mapOf("chest" to 2, "shoulders" to 1), setOf("shoulders")),
+        )
+    }
+
+    private fun channelDelta(a: Color, b: Color): Int {
+        fun ch(c: Color) = listOf(c.red, c.green, c.blue).map { (it * 255f).toInt() }
+        return ch(a).zip(ch(b)).maxOf { (x, y) -> abs(x - y) }
+    }
+
+    private fun luminance(color: Color): Float {
+        fun lin(c: Float) = if (c <= 0.04045f) c / 12.92f else Math.pow(((c + 0.055f) / 1.055f).toDouble(), 2.4).toFloat()
+        return 0.2126f * lin(color.red) + 0.7152f * lin(color.green) + 0.0722f * lin(color.blue)
     }
 }

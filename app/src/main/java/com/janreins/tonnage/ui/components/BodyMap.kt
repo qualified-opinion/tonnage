@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import com.janreins.tonnage.data.model.ExerciseOptions
 
 // The artwork keeps its own light-grey palette in both themes, like an anatomy chart.
 private val Skin = Color(0xFFE0E0E0)
@@ -43,6 +44,11 @@ private val Neutral = Color(0xFFC9C9C9)
 private val Idle = Color(0xFFBDBDBD)
 private val LightlyWorked = Color(0xFFA8DDB9)
 private val MostWorked = Color(0xFF1B7A45)
+/**
+ * Helper muscles that are not also main muscles. Pale green, fainter than [LightlyWorked],
+ * and distinct from unworked grey. The figure uses this same palette in light and dark themes.
+ */
+internal val SecondaryWorked = Color(0xFFC5D9C8)
 private val DetailLine = Color.Black.copy(alpha = 0.38f)
 
 /** Space between the front and back figures, in artwork units. */
@@ -50,6 +56,30 @@ private const val GAP = 40f
 
 /** The colour of a muscle at [shade]: unworked muscles are grey, worked ones deepen from light to dark green. */
 fun bodyMapColor(shade: Float): Color = if (shade <= 0f) Idle else lerp(LightlyWorked, MostWorked, shade.coerceIn(0f, 1f))
+
+/**
+ * Colour for one muscle: main-muscle shading from [sets] always wins; a muscle that is only
+ * [secondary] uses the fixed faint tint; everything else stays unworked grey.
+ */
+fun bodyMapMuscleColor(sets: Int, most: Int, secondary: Boolean): Color {
+    val shade = BodyMapArt.shade(sets, most)
+    return when {
+        shade > 0f -> bodyMapColor(shade)
+        secondary -> SecondaryWorked
+        else -> bodyMapColor(0f)
+    }
+}
+
+/** Muscles that are only helpers, not also counted as main muscles. */
+fun lightlyWorkedMuscles(setsByMuscle: Map<String, Int>, secondaryMuscles: Set<String>): List<String> =
+    secondaryMuscles.filter { (setsByMuscle[it] ?: 0) <= 0 }.sorted()
+
+/** TalkBack text for the map, naming any muscles that only glowed as helpers. */
+fun bodyMapDescription(description: String, setsByMuscle: Map<String, Int>, secondaryMuscles: Set<String>): String {
+    val lightly = lightlyWorkedMuscles(setsByMuscle, secondaryMuscles)
+    if (lightly.isEmpty()) return description
+    return description + ". Lightly worked: " + lightly.joinToString { ExerciseOptions.display(it) }
+}
 
 private object ArtCache {
     @Volatile var art: BodyMapArt? = null
@@ -112,6 +142,7 @@ private fun shading(shape: BodyShape, base: Color): Brush {
  * Tapping calls [onSelect] with the muscle under the finger (null for skin or empty space); every
  * shape of the [selected] muscle group is outlined. A muscle is fully shaded at the highest count, or at
  * [fullAt] sets when that is higher, so a few sets don't already look like the most possible.
+ * Muscles in [secondaryMuscles] that have no main-muscle sets glow at a fixed faint level.
  */
 @Composable
 fun BodyMap(
@@ -121,11 +152,15 @@ fun BodyMap(
     description: String,
     modifier: Modifier = Modifier,
     fullAt: Int = 0,
+    secondaryMuscles: Set<String> = emptySet(),
 ) {
     val art = rememberBodyMapArt()
     val highlight = MaterialTheme.colorScheme.onSurface
     val most = maxOf(setsByMuscle.filterKeys { it in art.muscles }.values.maxOrNull() ?: 0, fullAt)
-    val colors = art.muscles.associateWith { bodyMapColor(BodyMapArt.shade(setsByMuscle[it] ?: 0, most)) }
+    val colors = art.muscles.associateWith {
+        bodyMapMuscleColor(setsByMuscle[it] ?: 0, most, it in secondaryMuscles)
+    }
+    val spoken = bodyMapDescription(description, setsByMuscle, secondaryMuscles)
     val front = remember(art) { drawnShapes(art.front) }
     val back = remember(art) { drawnShapes(art.back) }
     val brushes = remember(art, colors) {
@@ -148,7 +183,7 @@ fun BodyMap(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(totalWidth / art.front.height)
-                .semantics { contentDescription = description }
+                .semantics { contentDescription = spoken }
                 .pointerInput(art) {
                     detectTapGestures { tap ->
                         val factor = size.height / art.front.height

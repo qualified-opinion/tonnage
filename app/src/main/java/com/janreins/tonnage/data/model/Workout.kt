@@ -126,6 +126,8 @@ data class ProgressSet(
     val reps: Int?,
     val distanceKm: Double?,
     val durationSec: Int?,
+    /** Comma-separated helper muscles, as stored on [Exercise]; null if the exercise is missing. */
+    val secondaryMuscles: String? = null,
 )
 
 /** A completed working set from an earlier finished workout, used for personal records. */

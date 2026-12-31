@@ -80,6 +80,8 @@ data class MonthStats(
     val sets: Int,
     val volumeKg: Double,
     val muscles: List<MuscleSets>,
+    /** Helper muscles worked this month, for the faint body-map tint. Not counted in [muscles]. */
+    val secondaryMuscles: Set<String> = emptySet(),
 )
 
 object Progress {
@@ -242,6 +244,16 @@ object Progress {
             .map { (muscle, count) -> MuscleSets(muscle, count) }
             .sortedWith(compareByDescending<MuscleSets> { it.sets }.thenBy { it.muscle })
 
+    /** Helper muscles of the sets in the week starting [weekStart]. Not counted in [muscles]. */
+    fun secondaryMuscles(sets: List<ProgressSet>, weekStart: LocalDate, zone: ZoneId = ZoneId.systemDefault()): Set<String> =
+        secondaryMuscles(sets.filter { weekStart(it.startedAt, zone) == weekStart })
+
+    /** Helper muscles of [sets], for the faint body-map tint. */
+    fun secondaryMuscles(sets: List<ProgressSet>): Set<String> =
+        sets.flatMap { set ->
+            set.secondaryMuscles.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        }.toSet()
+
     fun monthOf(timeMs: Long, zone: ZoneId = ZoneId.systemDefault()): YearMonth =
         YearMonth.from(Instant.ofEpochMilli(timeMs).atZone(zone))
 
@@ -264,6 +276,7 @@ object Progress {
             sets = monthSets.size,
             volumeKg = monthSets.sumOf { (it.weightKg ?: 0.0) * (it.reps ?: 0) },
             muscles = muscles(monthSets),
+            secondaryMuscles = secondaryMuscles(monthSets),
         )
     }
 

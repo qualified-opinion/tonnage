@@ -641,7 +641,7 @@ private fun FinishScreen(
                     AchievementsSection(preview.achievements)
                     if (preview.muscles.isNotEmpty()) {
                         Text("Muscles worked", style = MaterialTheme.typography.titleSmall)
-                        FinishBodyMap(preview.muscles)
+                        FinishBodyMap(preview.muscles, preview.secondaryMuscles)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             preview.muscles.forEach { muscle ->
                                 val name = if (muscle.muscle == Progress.OTHER_MUSCLE) "Other" else ExerciseOptions.display(muscle.muscle)

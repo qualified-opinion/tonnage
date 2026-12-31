@@ -55,6 +55,7 @@ class AchievementsTest {
         assertEquals(1, sets.size)
         assertEquals(60.0, sets.single().weightKg!!, 0.0)
         assertEquals("chest", sets.single().primaryMuscles)
+        assertEquals("", sets.single().secondaryMuscles)
     }
 
     @Test

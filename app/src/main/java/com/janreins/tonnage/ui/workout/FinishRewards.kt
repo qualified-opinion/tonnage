@@ -127,7 +127,7 @@ private fun AchievementBadge(achievement: Achievement) {
 
 /** The muscles this workout worked, on the same body map as during the workout. */
 @Composable
-internal fun FinishBodyMap(muscles: List<MuscleSets>) {
+internal fun FinishBodyMap(muscles: List<MuscleSets>, secondaryMuscles: Set<String> = emptySet()) {
     val setsByMuscle = remember(muscles) { muscles.associate { it.muscle to it.sets } }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedPart by rememberSaveable { mutableStateOf<String?>(null) }
@@ -143,14 +143,16 @@ internal fun FinishBodyMap(muscles: List<MuscleSets>) {
             description = "Body map of sets per muscle this workout: " +
                 muscles.joinToString { "${muscleName(it.muscle)} ${it.sets} ${if (it.sets == 1) "set" else "sets"}" },
             fullAt = LIVE_MAP_FULL_AT,
+            secondaryMuscles = secondaryMuscles,
             modifier = Modifier.widthIn(max = 280.dp),
         )
         selected?.let { muscle ->
             val name = muscleName(muscle)
             val part = selectedPart?.takeUnless { it.equals(name, ignoreCase = true) }
             val sets = setsByMuscle[muscle] ?: 0
+            val detail = if (sets == 0 && muscle in secondaryMuscles) "lightly worked" else "$sets ${if (sets == 1) "set" else "sets"}"
             Text(
-                "${part?.let { "$it · " }.orEmpty()}$name: $sets ${if (sets == 1) "set" else "sets"}",
+                "${part?.let { "$it · " }.orEmpty()}$name: $detail",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

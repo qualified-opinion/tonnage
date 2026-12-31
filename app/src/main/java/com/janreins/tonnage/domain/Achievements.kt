@@ -73,6 +73,7 @@ object Achievements {
                         exerciseName = block.exercise?.name,
                         trackingType = block.trackingType.name,
                         primaryMuscles = block.exercise?.primaryMuscles,
+                        secondaryMuscles = block.exercise?.secondaryMuscles,
                         weightKg = set.weightKg,
                         reps = set.reps,
                         distanceKm = set.distanceKm,
