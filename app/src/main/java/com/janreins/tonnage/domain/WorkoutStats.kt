@@ -15,11 +15,14 @@ data class ExerciseBlock(
     val sets: List<WorkoutSet>,
     /** Routine targets, matched by set position; not another copy of logged data. */
     val plannedSets: List<WorkoutSet> = emptyList(),
+    /** Sets filled by tapping a progression hint; they count as entered even when they match each other. */
+    val hintFilledIds: Set<Long> = emptySet(),
 ) {
     val name: String get() = exercise?.name ?: "Unknown exercise"
     val trackingType: TrackingType get() = exercise?.trackingType ?: TrackingType.WEIGHT_REPS
 
     fun isPlanned(set: WorkoutSet): Boolean {
+        if (set.id in hintFilledIds) return false
         val source = plannedSets.firstOrNull { it.position == set.position }
             ?: sets.filter { it.position < set.position }.maxByOrNull { it.position }
             ?: return false
@@ -27,7 +30,8 @@ data class ExerciseBlock(
             set.distanceKm == source.distanceKm && set.durationSec == source.durationSec
     }
 
-    fun isEntered(set: WorkoutSet): Boolean = SetInput.isFilled(set, trackingType) && !isPlanned(set)
+    fun isEntered(set: WorkoutSet): Boolean =
+        SetInput.isFilled(set, trackingType) && (!isPlanned(set) || set.id in hintFilledIds)
     val hasLoggedSets: Boolean get() = sets.any { SetInput.isFilled(it, trackingType) && (it.completed || isEntered(it)) }
 }
 

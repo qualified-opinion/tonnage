@@ -67,6 +67,24 @@ class WorkoutStatsTest {
     }
 
     @Test
+    fun hintFilledSetsCountAsEnteredAndNotAsPlanned() {
+        val sets = (1L..3L).map { id ->
+            WorkoutSet(id = id, workoutExerciseId = 1, position = (id - 1).toInt(), weightKg = 62.5, reps = 8, completed = false)
+        }
+        val block = ExerciseBlock(
+            WorkoutExercise(id = 1, workoutId = 1, exerciseId = "bench", position = 0, restSeconds = 90),
+            bench,
+            sets,
+            hintFilledIds = sets.map { it.id }.toSet(),
+        )
+        val summary = WorkoutStats.summarize(listOf(block), startedAt = 0, now = 1_000)
+        assertEquals(3, summary.filledIncompleteSets)
+        assertEquals(0, summary.plannedIncompleteSets)
+        assertEquals(3, summary.incompleteSets)
+        assertTrue(sets.all { block.isEntered(it) && !block.isPlanned(it) })
+    }
+
+    @Test
     fun noHistoryMeansNoRecords() {
         val blocks = listOf(block(bench, 1, set(100.0, 5)))
         assertTrue(WorkoutStats.detectRecords(blocks, emptyList()).isEmpty())

@@ -90,6 +90,14 @@ class ExerciseDaoTest {
 
         assertEquals(listOf("Barbell_Squat"), repository.observeAll().first().map { it.id })
     }
+
+    @Test
+    fun deletingACustomExerciseAlsoDropsItsHevyMapping() = runTest {
+        val custom = repository.addCustom("Landmine Press", "shoulders", "other", TrackingType.WEIGHT_REPS)
+        db.importDao().saveMappings(listOf(com.janreins.tonnage.data.model.HevyMapping("landmine press", custom.id)))
+        assertTrue(repository.deleteCustom(custom.id))
+        assertTrue(db.importDao().mappings().isEmpty())
+    }
     @Test
     fun libraryIsReadOncePerVersionAndAnUpdateAddsMissingBuiltIns() = runTest {
         var assetReads = 0
