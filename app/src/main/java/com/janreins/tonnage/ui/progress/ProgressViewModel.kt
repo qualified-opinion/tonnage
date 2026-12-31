@@ -45,6 +45,8 @@ data class ProgressOverview(
     /** Index into [weeks] of the week shown in detail. */
     val selectedWeek: Int,
     val muscles: List<MuscleSets>,
+    /** Helper muscles worked in the selected week, for the faint body-map tint. */
+    val secondaryMuscles: Set<String> = emptySet(),
     val streak: Streak,
     val milestones: MilestoneReport,
     val exercises: List<ExerciseProgress>,
@@ -103,6 +105,7 @@ class ProgressViewModel @JvmOverloads constructor(
             weeks = weeks,
             selectedWeek = selected,
             muscles = Progress.muscles(allSets, weeks[selected].weekStart, zone),
+            secondaryMuscles = Progress.secondaryMuscles(allSets, weeks[selected].weekStart, zone),
             streak = Progress.streak(starts.map { it.startedAt }, now, zone),
             milestones = Milestones.report(starts, allSets, now, zone, weights),
             exercises = Progress.exercises(allSets),

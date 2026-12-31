@@ -41,8 +41,8 @@ Batches 5 and 6 and the optional items were split into issues #26 to #37 (tracki
 
 | Batch | Branch | Scope | Status |
 |---|---|---|---|
-| A. Logging and backup bugs | `fix/logging-and-backup-bugs` | Hevy mapping orphans, time backspace, hint tick-and-save, empty past workout after process death, thread-safe formatting, safer auto-backup replace | PR open |
-| C | (separate batch) | Approved alongside Batch A; not this PR | Not this PR |
+| A. Logging and backup bugs | `fix/logging-and-backup-bugs` | Hevy mapping orphans, time backspace, hint tick-and-save, empty past workout after process death, thread-safe formatting, safer auto-backup replace | Merged (PR #89) |
+| C. Secondary muscles glow on the body map | `feat/secondary-muscle-glow` | Helper muscles glow faintly on the live, finish and Progress maps; set counts stay main-muscles only | PR open |
 
 ## Feature roadmap 2 (agreed 2026-10-26)
 

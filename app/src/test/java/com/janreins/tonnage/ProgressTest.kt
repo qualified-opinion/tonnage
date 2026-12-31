@@ -32,7 +32,8 @@ class ProgressTest {
         muscles: String? = "chest,triceps",
         km: Double? = null,
         seconds: Int? = null,
-    ) = ProgressSet(workoutId, at(date), exerciseId, exerciseId.replaceFirstChar { it.uppercase() }, type.name, muscles, weight, reps, km, seconds)
+        secondary: String? = null,
+    ) = ProgressSet(workoutId, at(date), exerciseId, exerciseId.replaceFirstChar { it.uppercase() }, type.name, muscles, weight, reps, km, seconds, secondary)
 
     @Test
     fun weeksStartOnMonday() {
@@ -146,6 +147,19 @@ class ProgressTest {
             listOf(MuscleSets("chest", 2), MuscleSets("triceps", 2), MuscleSets("other", 1), MuscleSets("quadriceps", 1)),
             Progress.muscles(sets, LocalDate.parse("2026-10-12"), zone),
         )
+    }
+
+    @Test
+    fun helperMusclesDoNotChangeProgressSetCounts() {
+        val sets = listOf(
+            set(1, "2026-10-13", weight = 60.0, reps = 5, muscles = "chest", secondary = "shoulders,triceps"),
+            set(1, "2026-10-13", weight = 60.0, reps = 5, muscles = "chest", secondary = "shoulders,triceps"),
+        )
+        val week = LocalDate.parse("2026-10-12")
+        assertEquals(listOf(MuscleSets("chest", 2)), Progress.muscles(sets, week, zone))
+        assertEquals(setOf("shoulders", "triceps"), Progress.secondaryMuscles(sets, week, zone))
+        assertEquals(setOf("shoulders", "triceps"), Progress.month(listOf(at("2026-10-13")), sets, YearMonth.of(2026, 10), zone).secondaryMuscles)
+        assertEquals(listOf(MuscleSets("chest", 2)), Progress.month(listOf(at("2026-10-13")), sets, YearMonth.of(2026, 10), zone).muscles)
     }
 
     @Test

@@ -53,6 +53,8 @@ data class FinishPreview(
     val title: String = "",
     val startedAt: Long = 0L,
     val muscles: List<MuscleSets> = emptyList(),
+    /** Helper muscles of this workout, for the faint body-map tint. Not counted in [muscles]. */
+    val secondaryMuscles: Set<String> = emptySet(),
     /** Volume of the last workout from the same routine, to compare with; null without one. */
     val lastRoutineVolumeKg: Double? = null,
     /** Records, milestones, workout bests and new exercises, in the order they pop up. */
@@ -307,6 +309,7 @@ class WorkoutViewModel @JvmOverloads constructor(
                 title = current.workout.title,
                 startedAt = current.workout.startedAt,
                 muscles = WorkoutStats.muscleSets(current.blocks),
+                secondaryMuscles = WorkoutStats.secondaryMuscles(current.blocks),
                 lastRoutineVolumeKg = repository.lastRoutineVolume(current),
                 achievements = rewards.first,
                 month = rewards.second,

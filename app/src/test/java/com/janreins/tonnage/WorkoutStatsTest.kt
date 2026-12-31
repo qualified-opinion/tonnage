@@ -321,4 +321,25 @@ class WorkoutStatsTest {
     fun `live muscle map is empty before any set is ticked`() {
         assertTrue(WorkoutStats.muscleSets(listOf(block(bench, 1, set(60.0, 8, completed = false)))).isEmpty())
     }
+
+    @Test
+    fun `bench press counts chest only and lists shoulders and triceps as helpers`() {
+        val benchPress = bench.copy(secondaryMuscles = "shoulders,triceps")
+        val blocks = listOf(block(benchPress, 1, set(60.0, 8), set(60.0, 8), set(20.0, 10, type = SetType.WARMUP)))
+
+        assertEquals(listOf("chest" to 2), WorkoutStats.muscleSets(blocks).map { it.muscle to it.sets })
+        assertEquals(setOf("shoulders", "triceps"), WorkoutStats.secondaryMuscles(blocks))
+    }
+
+    @Test
+    fun `helper muscles do not change finish set counts when a muscle is both main and helper`() {
+        val dips = Exercise(
+            id = "dips", name = "Dips", category = "strength", equipment = "body only",
+            primaryMuscles = "chest, triceps", secondaryMuscles = "shoulders,triceps",
+        )
+        val blocks = listOf(block(dips, 1, set(null, 10)))
+
+        assertEquals(listOf("chest" to 1, "triceps" to 1), WorkoutStats.muscleSets(blocks).map { it.muscle to it.sets })
+        assertEquals(setOf("shoulders", "triceps"), WorkoutStats.secondaryMuscles(blocks))
+    }
 }

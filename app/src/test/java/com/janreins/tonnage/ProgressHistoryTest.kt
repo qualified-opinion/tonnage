@@ -88,6 +88,10 @@ class ProgressHistoryTest {
             listOf(MuscleSets("chest", 2), MuscleSets("other", 1), MuscleSets("shoulders", 1)),
             Progress.muscles(sets, pushWeek),
         )
+        val bench = sets.filter { it.exerciseId == "Barbell_Bench_Press_-_Medium_Grip" }
+        assertTrue(bench.isNotEmpty())
+        assertTrue(bench.all { it.secondaryMuscles.orEmpty().split(',').map { m -> m.trim() }.toSet().containsAll(setOf("shoulders", "triceps")) })
+        assertTrue(Progress.secondaryMuscles(sets, pushWeek).containsAll(setOf("shoulders", "triceps")))
 
         val starts = db.workoutDao().observeFinishedSummaries().first().map { WorkoutStart(it.id, it.startedAt) }
         val report = Milestones.report(starts, sets, now = HevyCsv.parseDate("23 Aug 2026, 10:00")!!)
