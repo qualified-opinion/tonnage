@@ -30,6 +30,7 @@ A private, offline strength logger for Android (a Hevy replacement with no socia
 | 2. Hevy import fidelity and bounded reads | `fix/hevy-import-fidelity` | T05 to T08, T15, T17, Hevy side of T02 | Merged (PR #14, `7721bc7`). Released in 1.4.0 and phone-tested 2026-10-17: re-import adds nothing and a renamed workout is skipped. Plank time entry needed a colon the number pad lacks (N03, fixed). |
 | 3. Logging data safety | `claude/plan-and-handover-n0yv7w` (this session can only push that branch) | blank-set ticks, finish and discard safety, T11, input hardening, keep screen on | Merged (PR #18, `a3de87b`), released in 1.5.0. Needs a phone check: keyboard and focus, tapping previous while typing, finish and discard dialogs, screen staying on. Follow-up bug R4-01 (routine plan counted as logged) is #26. |
 | 4. Backup and schema safety | `claude/plan-and-handover-n0yv7w` | restore message, duplicate ids, export size, last-backed-up line, T16, Dependabot, N12, N13 | Merged (PR #19, `093ac43`), released in 1.5.0. Needs a phone check: a real backup and restore, and the "Last backup" line in Settings. Follow-ups R4-03, R4-04, R4-07 are #28. |
+| C. Secondary muscles glow on the body map | `feat/secondary-muscle-glow` | Helper muscles glow faintly on the live, finish and Progress maps; set counts stay main-muscles only | PR open |
 
 Batches 5 and 6 and the optional items were split into issues #26 to #37 (tracking issue #25) after the 2026-10-18 review. All twelve merged and shipped in 1.6.0.
 
