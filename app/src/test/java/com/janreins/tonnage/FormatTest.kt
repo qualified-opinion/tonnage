@@ -5,6 +5,7 @@ import com.janreins.tonnage.data.model.WorkoutSet
 import com.janreins.tonnage.domain.Format
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FormatTest {
@@ -79,6 +80,33 @@ class FormatTest {
         assertEquals("1:30", Format.setTarget(set, TrackingType.DURATION))
         assertEquals("5 km in 1:30", Format.setTarget(set, TrackingType.DISTANCE_DURATION))
         assertEquals("", Format.setTarget(WorkoutSet(workoutExerciseId = 1, position = 0), TrackingType.WEIGHT_REPS))
+    }
+
+    @Test
+    fun formattingIsSafeFromMainAndBackgroundThreads() {
+        val errors = java.util.concurrent.CopyOnWriteArrayList<Throwable>()
+        val threads = (1..8).map { n ->
+            Thread {
+                try {
+                    repeat(500) { i ->
+                        val value = 60.0 + (i % 7) * 0.5 + n
+                        assertEquals(Format.number(value), Format.number(value))
+                        assertEquals("${"%,d".format(java.util.Locale.US, (1_234.0 + i).toInt())} kg", Format.volume(1_234.0 + i))
+                        assertEquals("%,d".format(java.util.Locale.US, 1_000 + i), Format.count(1_000 + i))
+                        // The formatted weight itself, not only that the call returned.
+                        assertTrue(Format.number(value).matches(Regex("""\d+(\.\d+)?""")))
+                    }
+                } catch (t: Throwable) {
+                    errors += t
+                }
+            }
+        }
+        threads.forEach { it.start() }
+        threads.forEach { it.join() }
+        assertEquals(emptyList<Throwable>(), errors.toList())
+        assertEquals("62.5", Format.number(62.5))
+        assertEquals("1,500 kg", Format.volume(1500.4))
+        assertEquals("1,500", Format.count(1500))
     }
 
     @Test

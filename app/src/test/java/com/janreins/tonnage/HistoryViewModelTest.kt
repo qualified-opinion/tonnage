@@ -35,6 +35,7 @@ import org.robolectric.annotation.Config
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class HistoryViewModelTest {
     private val dispatcher = StandardTestDispatcher()
+    private lateinit var app: Application
     private lateinit var db: AppDatabase
     private lateinit var workouts: WorkoutRepository
     private lateinit var model: HistoryViewModel
@@ -42,7 +43,8 @@ class HistoryViewModelTest {
 
     @Before fun setUp() {
         Dispatchers.setMain(dispatcher)
-        val app = ApplicationProvider.getApplicationContext<Application>()
+        app = ApplicationProvider.getApplicationContext()
+        app.getSharedPreferences(HistoryViewModel.PREFS, android.content.Context.MODE_PRIVATE).edit().clear().commit()
         db = Room.inMemoryDatabaseBuilder(app, AppDatabase::class.java).allowMainThreadQueries().build()
         workouts = WorkoutRepository(db.workoutDao(), db.exerciseDao())
         model = HistoryViewModel(app, db)
@@ -163,6 +165,60 @@ class HistoryViewModelTest {
         joinNewJobs { model.logPast() }
         joinNewJobs { model.close() }
         assertEquals(0, workouts.observeHistory().first().size)
+    }
+
+    @Test fun anEmptyPastWorkoutIsRemovedAfterProcessDeath() = runTest {
+        joinNewJobs { model.logPast() }
+        val id = model.openId.value!!
+        assertEquals(id, db.workoutDao().getWorkout(id)!!.id)
+        val prefs = app.getSharedPreferences(HistoryViewModel.PREFS, android.content.Context.MODE_PRIVATE)
+        assertEquals(id, prefs.getLong(HistoryViewModel.KEY_NEW_PAST, -1L))
+        store.clear()
+        dispatcher.scheduler.runCurrent()
+        model = HistoryViewModel(app, db)
+        store.put("history", model)
+        model.awaitStartup()
+        assertNull(db.workoutDao().getWorkout(id))
+        assertEquals(0, workouts.observeHistory().first().size)
+    }
+
+    @Test fun aPastWorkoutWithExercisesIsKeptAfterProcessDeath() = runTest {
+        startWorkout()
+        joinNewJobs { model.logPast() }
+        val id = model.openId.value!!
+        joinNewJobs { model.addExercises(listOf("bench")) }
+        val set = db.workoutDao().observeSetsForWorkout(id).first().single()
+        joinNewJobs { model.setReps(set, 8) }
+        store.clear()
+        dispatcher.scheduler.runCurrent()
+        model = HistoryViewModel(app, db)
+        store.put("history", model)
+        model.awaitStartup()
+        assertEquals(id, db.workoutDao().getWorkout(id)!!.id)
+        assertEquals(listOf("bench"), db.workoutDao().getWorkoutExercises(id).map { it.exerciseId })
+        assertTrue(workouts.observeHistory().first().any { it.id == id })
+    }
+
+    @Test fun aPastWorkoutWithOnlyABlankExerciseIsRemovedAfterProcessDeath() = runTest {
+        startWorkout()
+        joinNewJobs { model.logPast() }
+        val id = model.openId.value!!
+        joinNewJobs { model.addExercises(listOf("bench")) }
+        store.clear()
+        dispatcher.scheduler.runCurrent()
+        model = HistoryViewModel(app, db)
+        store.put("history", model)
+        model.awaitStartup()
+        assertNull(db.workoutDao().getWorkout(id))
+        assertTrue(workouts.observeHistory().first().none { it.id == id })
+    }
+
+    @Test fun deletingAPastWorkoutClearsTheSavedNewPastId() = runTest {
+        joinNewJobs { model.logPast() }
+        val prefs = app.getSharedPreferences(HistoryViewModel.PREFS, android.content.Context.MODE_PRIVATE)
+        joinNewJobs { model.delete() }
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(-1L, prefs.getLong(HistoryViewModel.KEY_NEW_PAST, -1L))
     }
 
     @Test fun anOlderWorkoutEmptiedInEditModeIsStillThere() = runTest {

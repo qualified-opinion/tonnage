@@ -54,7 +54,10 @@ class BackupRepository(
             routines = dao.allRoutines().map { routine ->
                 RoutineContents(routine, routineExercises[routine.id].orEmpty().map { it to routineSets[it.id].orEmpty() })
             },
-            hevyMappings = dao.mappings(),
+            hevyMappings = run {
+                val exerciseIds = dao.allExercises().map { it.id }.toSet()
+                dao.mappings().filter { it.exerciseId in exerciseIds }
+            },
             bodyWeights = db.bodyWeightDao().all(),
         )
     }
@@ -83,9 +86,11 @@ class BackupRepository(
         }
         val availableIds = builtInIds + customIds
         val referencedIds = contents.workouts.flatMap { w -> w.exercises.map { it.first.exerciseId } } +
-            contents.routines.flatMap { r -> r.exercises.map { it.first.exerciseId } } +
-            contents.hevyMappings.map { it.exerciseId }
+            contents.routines.flatMap { r -> r.exercises.map { it.first.exerciseId } }
         if (referencedIds.any { it !in availableIds }) throw BackupFormatException()
+        // A leftover Hevy match whose exercise is gone is dropped; a workout or routine that
+        // points at a missing exercise still rejects the file.
+        val hevyMappings = contents.hevyMappings.filter { it.exerciseId in availableIds }
         val bodyWeights = contents.bodyWeights
         if (bodyWeights != null && bodyWeights.map { it.epochDay }.toSet().size != bodyWeights.size) {
             throw BackupFormatException(BackupJson.DUPLICATE_BODY_WEIGHT)
@@ -116,7 +121,7 @@ class BackupRepository(
         )
         val workoutDao = db.workoutDao()
         contents.workouts.forEach { workoutDao.insertWorkoutWithContents(it.workout.copy(id = 0), it.exercises) }
-        if (contents.hevyMappings.isNotEmpty()) dao.saveMappings(contents.hevyMappings)
+        if (hevyMappings.isNotEmpty()) dao.saveMappings(hevyMappings)
         // An old (version 1) file has no body weights, so the ones on the phone stay.
         if (bodyWeights != null) {
             db.bodyWeightDao().deleteAll()

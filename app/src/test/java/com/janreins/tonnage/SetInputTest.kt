@@ -79,7 +79,7 @@ class SetInputTest {
     }
     @Test
     fun malformedColonTimesKeepThePreviousValue() {
-        listOf("1:2:3:4", "1:", "2::", ":", "invalid", "1:3045", "1:60", "1:60:00", "1:00:60", "1:000").forEach { input ->
+        listOf("1:2:3:4", "2::", "invalid", "1:3045", "1:60", "1:60:00", "1:00:60", "1:000").forEach { input ->
             assertNull(input, SetInput.accept(Kind.DURATION, "1:30", input))
         }
         assertEquals("1:30:45", SetInput.accept(Kind.DURATION, "1:30", "1:30:45"))
@@ -89,6 +89,23 @@ class SetInputTest {
         listOf("1", "13", "130").fold("") { current, input ->
             SetInput.accept(Kind.DURATION, current, input)!!.also { assertEquals(input, it) }
         }
+    }
+
+    @Test
+    fun backspaceClearsASavedTimeAndPlainDigitsStillMeanMinutesAndSeconds() {
+        var current = "1:30"
+        listOf("1:3", "1:", "1", "").forEach { next ->
+            current = SetInput.accept(Kind.DURATION, current, next)!!
+            assertEquals(next, current)
+        }
+        assertEquals(90, Format.parseDuration("130"))
+        assertEquals("1:30", Format.duration(Format.parseDuration("130")!! * 1000L))
+        // A trailing colon is a partial edit, including after hours.
+        assertEquals("1:", SetInput.accept(Kind.DURATION, "1:3", "1:"))
+        assertEquals("1:02:", SetInput.accept(Kind.DURATION, "1:02:0", "1:02:"))
+        assertEquals(":", SetInput.accept(Kind.DURATION, "1", ":"))
+        assertNull(SetInput.accept(Kind.DURATION, "1:02:03", "1:02:03:"))
+        assertNull(SetInput.accept(Kind.DURATION, "1:30", "999999:"))
     }
 
     @Test

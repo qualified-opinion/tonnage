@@ -1,6 +1,8 @@
 package com.janreins.tonnage.ui.history
 
 import android.app.Application
+import android.content.Context
+import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.janreins.tonnage.data.backup.AutoBackup
@@ -31,6 +33,9 @@ class HistoryViewModel @JvmOverloads constructor(
 ) : AndroidViewModel(application) {
     private val repository = WorkoutRepository(db.workoutDao(), db.exerciseDao())
     private val settings = SettingsStore.get(application)
+    private val prefs = application.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    /** Captured before any new log-past in this process, so cleanup cannot delete a workout just created. */
+    private val abandonedPastId = prefs.getLong(KEY_NEW_PAST, -1L).takeIf { it > 0L }
 
     val workouts: StateFlow<List<WorkoutSummary>?> = repository.observeHistory()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -59,13 +64,36 @@ class HistoryViewModel @JvmOverloads constructor(
     private var openJob: Job? = null
 
     /** The workout [logPast] made, until Done: left without exercises, it isn't kept. */
-    private var newPastId: Long? = null
+    private var newPastId: Long? = prefs.getLong(KEY_NEW_PAST, -1L).takeIf { it > 0L }
+
+    private val cleanupJob = viewModelScope.launch { discardAbandonedPastWorkout() }
+
+    /** Lets tests wait until a leftover empty past workout has been removed. */
+    internal suspend fun awaitStartup() {
+        cleanupJob.join()
+    }
+
+    /**
+     * After process death the in-memory [newPastId] is gone, so an empty "log a past workout"
+     * would otherwise stay in History. A past workout that already has exercises is kept.
+     */
+    private suspend fun discardAbandonedPastWorkout() {
+        val id = abandonedPastId ?: return
+        val workout = db.workoutDao().getWorkout(id)
+        if (workout?.endedAt != null) {
+            repository.tidyEdited(id)
+            if (db.workoutDao().getWorkoutExercises(id).isEmpty()) repository.discard(id)
+        }
+        if (prefs.getLong(KEY_NEW_PAST, -1L) == id) prefs.edit { remove(KEY_NEW_PAST) }
+        if (newPastId == id) newPastId = null
+    }
 
     fun open(workoutId: Long) {
         openJob?.cancel()
         _editing.value = false
         _openId.value = null
         openJob = viewModelScope.launch {
+            cleanupJob.join()
             // Recover blank edit-mode rows left behind if the app was killed before Done.
             if (db.workoutDao().getWorkout(workoutId)?.endedAt != null) repository.tidyEdited(workoutId)
             _openId.value = workoutId
@@ -78,8 +106,10 @@ class HistoryViewModel @JvmOverloads constructor(
         _editing.value = false
         _openId.value = null
         openJob = viewModelScope.launch {
+            cleanupJob.join()
             val id = repository.logPast()
             newPastId = id
+            prefs.edit { putLong(KEY_NEW_PAST, id) }
             _editing.value = true
             _openId.value = id
         }
@@ -99,6 +129,7 @@ class HistoryViewModel @JvmOverloads constructor(
         val id = _openId.value ?: return
         val isNew = id == newPastId
         newPastId = null
+        prefs.edit { remove(KEY_NEW_PAST) }
         _editing.value = false
         viewModelScope.launch {
             repository.tidyEdited(id)
@@ -113,6 +144,10 @@ class HistoryViewModel @JvmOverloads constructor(
     fun delete() {
         openJob?.cancel()
         val id = _openId.value ?: return
+        if (id == newPastId) {
+            newPastId = null
+            prefs.edit { remove(KEY_NEW_PAST) }
+        }
         _editing.value = false
         _openId.value = null
         viewModelScope.launch {
@@ -204,5 +239,10 @@ class HistoryViewModel @JvmOverloads constructor(
 
     fun setExerciseNotes(block: ExerciseBlock, notes: String) {
         viewModelScope.launch { repository.setExerciseNotes(block.workoutExercise.id, notes) }
+    }
+
+    companion object {
+        internal const val PREFS = "history"
+        internal const val KEY_NEW_PAST = "new_past_id"
     }
 }

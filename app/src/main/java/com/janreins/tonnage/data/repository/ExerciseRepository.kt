@@ -3,6 +3,7 @@ package com.janreins.tonnage.data.repository
 import android.content.Context
 import com.janreins.tonnage.BuildConfig
 import com.janreins.tonnage.data.settings.SettingsStore
+import androidx.room.withTransaction
 import com.janreins.tonnage.data.local.AppDatabase
 import com.janreins.tonnage.data.local.ExerciseSeed
 import com.janreins.tonnage.data.model.Exercise
@@ -12,7 +13,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
-class ExerciseRepository(database: AppDatabase) {
+class ExerciseRepository(private val database: AppDatabase) {
     private val dao = database.exerciseDao()
     private val importDao = database.importDao()
 
@@ -69,5 +70,9 @@ class ExerciseRepository(database: AppDatabase) {
     }
 
     /** Returns false when the exercise is used in a workout and was kept. */
-    suspend fun deleteCustom(id: String): Boolean = dao.deleteCustom(id) > 0
+    suspend fun deleteCustom(id: String): Boolean = database.withTransaction {
+        val deleted = dao.deleteCustom(id)
+        if (deleted > 0) dao.deleteMappingsFor(id)
+        deleted > 0
+    }
 }

@@ -25,7 +25,12 @@ import java.time.LocalDate
 class AutoBackupTest {
 
     /** An in-memory folder; [failCreate] makes writing a new file fail, [canRename] mimics providers. */
-    private class FakeFolder(var canRename: Boolean = true, var failCreate: Boolean = false) : BackupFolder {
+    private class FakeFolder(
+        var canRename: Boolean = true,
+        var failCreate: Boolean = false,
+        var renameReplaces: Boolean = true,
+        var renameAddsSuffixWhenTargetExists: Boolean = false,
+    ) : BackupFolder {
         val files = linkedMapOf<String, ByteArray>()
         override fun names() = files.keys.toList()
         override fun create(name: String, bytes: ByteArray) {
@@ -38,6 +43,19 @@ class AutoBackupTest {
         override fun delete(name: String) { files.remove(name) }
         override fun rename(from: String, to: String): Boolean {
             if (!canRename) return false
+            if (renameAddsSuffixWhenTargetExists && to in files) {
+                val stem = to.substringBeforeLast('.', missingDelimiterValue = to)
+                val ext = if ('.' in to) ".${to.substringAfterLast('.')}" else ""
+                var n = 1
+                var alt = "$stem ($n)$ext"
+                while (alt in files) {
+                    n += 1
+                    alt = "$stem ($n)$ext"
+                }
+                files[alt] = files.remove(from)!!
+                return true
+            }
+            if (!renameReplaces && to in files) return false
             files[to] = files.remove(from)!!
             return true
         }
@@ -115,6 +133,24 @@ class AutoBackupTest {
             (listOf("mine.json", "tonnage-auto-2026-10-11.json") + (14..19).map { "tonnage-auto-2026-10-$it.json" } + "tonnage-auto-2026-10-26.json").sorted(),
             folder.names().sorted(),
         )
+    }
+
+    @Test
+    fun aSecondBackupUpdatesTheDaysFileWhenRenameWouldOtherwiseAddASuffix() = runTest {
+        val folder = FakeFolder(renameAddsSuffixWhenTargetExists = true)
+        backUp(folder, "first")
+        backUp(folder, "second")
+        assertEquals(listOf("tonnage-auto-2026-10-26.json"), folder.names())
+        assertEquals("second", String(folder.files.getValue("tonnage-auto-2026-10-26.json")))
+    }
+
+    @Test
+    fun replacingTheDaysFileKeepsTheGoodCopyUntilTheNewOneIsInPlace() = runTest {
+        val folder = FakeFolder(renameReplaces = false)
+        backUp(folder, "first")
+        backUp(folder, "second")
+        assertEquals(listOf("tonnage-auto-2026-10-26.json"), folder.names())
+        assertEquals("second", String(folder.files.getValue("tonnage-auto-2026-10-26.json")))
     }
 
     @Test
